@@ -1,0 +1,3137 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EML Automobile — Dashboard Premium</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600;700&family=Montserrat:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+
+/* ── RESET & BASE ─────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --gold:        #C9A84C;
+  --gold-light:  #F0D98A;
+  --gold-dim:    #8A6D2F;
+  --gold-glow:   rgba(201,168,76,.18);
+  --black:       #0A0A0A;
+  --black-2:     #111111;
+  --black-3:     #161616;
+  --card:        #141414;
+  --card-2:      #1A1A1A;
+  --border:      rgba(201,168,76,.15);
+  --border-hi:   rgba(201,168,76,.45);
+  --text:        #E8E0CE;
+  --text-muted:  #7A7065;
+  --text-dim:    #4A4540;
+  --green:       #2ECC71;
+  --green-dim:   rgba(46,204,113,.15);
+  --blue:        #3498DB;
+  --blue-dim:    rgba(52,152,219,.15);
+  --orange:      #E67E22;
+  --orange-dim:  rgba(230,126,34,.15);
+  --red:         #E74C3C;
+  --red-dim:     rgba(231,76,60,.15);
+  --r:           8px;
+  --r-lg:        16px;
+  --shadow:      0 8px 40px rgba(0,0,0,.7);
+  --shadow-gold: 0 0 40px rgba(201,168,76,.08);
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Montserrat', sans-serif;
+  background: var(--black);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── SCROLLBAR ────────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: var(--black-2); }
+::-webkit-scrollbar-thumb { background: var(--gold-dim); border-radius: 2px; }
+
+/* ── SIDEBAR ──────────────────────────────────────────────────────────────── */
+.sidebar {
+  position: fixed; top: 0; left: 0;
+  width: 72px; height: 100vh;
+  background: var(--black-2);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; align-items: center;
+  padding: 24px 0; gap: 8px;
+  z-index: 100;
+  transition: width .35s cubic-bezier(.4,0,.2,1);
+}
+.sidebar:hover { width: 220px; }
+
+.sidebar-logo {
+  width: 40px; height: 40px;
+  border: 1.5px solid var(--gold);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 16px; font-weight: 700;
+  color: var(--gold);
+  letter-spacing: 1px;
+  margin-bottom: 16px;
+  flex-shrink: 0;
+}
+
+.nav-item {
+  width: 100%; padding: 12px 16px;
+  display: flex; align-items: center; gap: 14px;
+  cursor: pointer;
+  border-radius: 0;
+  transition: background .2s;
+  position: relative;
+  overflow: hidden;
+  text-decoration: none;
+  color: var(--text-muted);
+}
+.nav-item::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0;
+  width: 2px; background: var(--gold);
+  transform: scaleY(0);
+  transition: transform .2s;
+}
+.nav-item:hover, .nav-item.active {
+  background: var(--gold-glow);
+  color: var(--gold);
+}
+.nav-item:hover::before, .nav-item.active::before { transform: scaleY(1); }
+
+.nav-icon { font-size: 18px; flex-shrink: 0; width: 24px; text-align: center; }
+.nav-label {
+  font-size: 11px; font-weight: 500; letter-spacing: 1.5px;
+  text-transform: uppercase; white-space: nowrap;
+  opacity: 0; transition: opacity .25s .05s;
+}
+.sidebar:hover .nav-label { opacity: 1; }
+
+/* ── TOPBAR ───────────────────────────────────────────────────────────────── */
+.topbar {
+  position: fixed; top: 0; left: 72px; right: 0; height: 64px;
+  background: rgba(10,10,10,.92);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 32px; z-index: 90;
+}
+
+.topbar-left { display: flex; flex-direction: column; gap: 2px; }
+.topbar-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 18px; font-weight: 600;
+  color: var(--text); letter-spacing: 2px;
+}
+.topbar-sub {
+  font-size: 10px; color: var(--text-muted);
+  letter-spacing: 2px; text-transform: uppercase;
+}
+
+.topbar-right { display: flex; align-items: center; gap: 20px; }
+
+.topbar-date {
+  font-size: 11px; color: var(--text-muted);
+  letter-spacing: 1px; text-transform: uppercase;
+}
+
+.topbar-status {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 11px; color: var(--green);
+  letter-spacing: 1px;
+}
+.status-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: pulse-dot 2s infinite;
+}
+@keyframes pulse-dot {
+  0%,100% { opacity: 1; }
+  50% { opacity: .4; }
+}
+
+.topbar-avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--gold-dim), var(--gold));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; color: var(--black);
+  cursor: pointer;
+}
+
+/* ── MAIN LAYOUT ─────────────────────────────────────────────────────────── */
+.main {
+  margin-left: 72px;
+  margin-top: 64px;
+  padding: 32px;
+  min-height: calc(100vh - 64px);
+}
+
+/* ── SECTIONS ────────────────────────────────────────────────────────────── */
+.section { display: none; }
+.section.active { display: block; }
+
+/* ── PAGE HEADER ─────────────────────────────────────────────────────────── */
+.page-header {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  margin-bottom: 32px;
+}
+.page-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 36px; font-weight: 300; letter-spacing: 3px;
+  color: var(--text);
+  line-height: 1;
+}
+.page-title span { color: var(--gold); }
+.page-subtitle {
+  font-size: 10px; color: var(--text-muted);
+  letter-spacing: 2.5px; text-transform: uppercase;
+  margin-top: 6px;
+}
+
+.period-badge {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 6px 16px;
+  font-size: 10px; color: var(--gold);
+  letter-spacing: 1.5px; text-transform: uppercase;
+}
+
+/* ── GRID UTILS ──────────────────────────────────────────────────────────── */
+.grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 20px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2,1fr); gap: 20px; }
+.grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+.grid-1-2 { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
+
+/* ── KPI CARD ────────────────────────────────────────────────────────────── */
+.kpi-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 24px;
+  position: relative; overflow: hidden;
+  transition: border-color .3s, transform .3s, box-shadow .3s;
+  cursor: default;
+}
+.kpi-card::after {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  opacity: 0; transition: opacity .3s;
+}
+.kpi-card:hover {
+  border-color: var(--border-hi);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-gold);
+}
+.kpi-card:hover::after { opacity: 1; }
+
+.kpi-icon {
+  width: 40px; height: 40px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; margin-bottom: 16px;
+}
+.kpi-icon.gold { background: var(--gold-glow); }
+.kpi-icon.green { background: var(--green-dim); }
+.kpi-icon.blue { background: var(--blue-dim); }
+.kpi-icon.orange { background: var(--orange-dim); }
+
+.kpi-label {
+  font-size: 9px; color: var(--text-muted);
+  letter-spacing: 2.5px; text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.kpi-value {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 36px; font-weight: 600;
+  color: var(--text); line-height: 1;
+  margin-bottom: 12px;
+}
+.kpi-value.gold { color: var(--gold); }
+
+.kpi-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10px; font-weight: 500;
+  padding: 3px 8px; border-radius: 20px;
+}
+.kpi-badge.up { background: var(--green-dim); color: var(--green); }
+.kpi-badge.down { background: var(--red-dim); color: var(--red); }
+.kpi-badge.neutral { background: var(--blue-dim); color: var(--blue); }
+
+.kpi-bg-icon {
+  position: absolute; right: -10px; bottom: -10px;
+  font-size: 80px; opacity: .04; pointer-events: none;
+  line-height: 1;
+}
+
+/* ── CARD ────────────────────────────────────────────────────────────────── */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+
+.card-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.card-title {
+  font-size: 11px; letter-spacing: 2.5px;
+  text-transform: uppercase; color: var(--text-muted);
+}
+.card-title-main {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 18px; font-weight: 500; color: var(--text);
+}
+.card-body { padding: 24px; }
+
+.chart-container { position: relative; }
+
+/* ── DIVIDER ─────────────────────────────────────────────────────────────── */
+.gold-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  margin: 28px 0; opacity: .3;
+}
+
+/* ── TABLE ───────────────────────────────────────────────────────────────── */
+.data-table { width: 100%; border-collapse: collapse; }
+.data-table th {
+  font-size: 9px; letter-spacing: 2.5px; text-transform: uppercase;
+  color: var(--text-muted); font-weight: 500;
+  padding: 10px 16px; text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.data-table td {
+  padding: 13px 16px; font-size: 12px; color: var(--text);
+  border-bottom: 1px solid rgba(255,255,255,.04);
+  transition: background .15s;
+}
+.data-table tr:hover td { background: rgba(201,168,76,.04); }
+.data-table tr:last-child td { border-bottom: none; }
+
+.tbl-brand {
+  font-weight: 600; letter-spacing: .5px;
+  font-size: 11px;
+}
+.tbl-price {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 15px; font-weight: 600; color: var(--gold);
+  white-space: nowrap;
+}
+
+/* ── BADGES ──────────────────────────────────────────────────────────────── */
+.badge {
+  display: inline-block;
+  padding: 3px 10px; border-radius: 20px;
+  font-size: 9px; font-weight: 600; letter-spacing: 1.5px;
+  text-transform: uppercase; white-space: nowrap;
+}
+.badge-green  { background: var(--green-dim); color: var(--green); border: 1px solid rgba(46,204,113,.2); }
+.badge-gold   { background: var(--gold-glow); color: var(--gold);  border: 1px solid rgba(201,168,76,.2); }
+.badge-blue   { background: var(--blue-dim);  color: var(--blue);  border: 1px solid rgba(52,152,219,.2); }
+.badge-orange { background: var(--orange-dim);color: var(--orange);border: 1px solid rgba(230,126,34,.2); }
+.badge-red    { background: var(--red-dim);   color: var(--red);   border: 1px solid rgba(231,76,60,.2); }
+.badge-dim         { background: rgba(255,255,255,.06); color: var(--text-muted); border: 1px solid var(--border); }
+.kpi-badge-orange  { background: var(--orange-dim); color: var(--orange); }
+
+/* ── PROGRESS BAR ────────────────────────────────────────────────────────── */
+.progress-wrap { display: flex; flex-direction: column; gap: 14px; }
+.progress-item { display: flex; flex-direction: column; gap: 6px; }
+.progress-info { display: flex; justify-content: space-between; align-items: baseline; }
+.progress-name { font-size: 11px; color: var(--text); letter-spacing: .5px; }
+.progress-val  { font-family: 'Cormorant Garamond', serif; font-size: 16px; color: var(--gold); }
+.progress-track {
+  height: 3px; background: rgba(255,255,255,.06);
+  border-radius: 2px; overflow: hidden;
+}
+.progress-fill {
+  height: 100%; border-radius: 2px;
+  background: linear-gradient(90deg, var(--gold-dim), var(--gold));
+  transform: scaleX(0); transform-origin: left;
+  transition: transform 1.2s cubic-bezier(.4,0,.2,1);
+}
+
+/* ── PIPELINE ────────────────────────────────────────────────────────────── */
+.pipeline { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+.pipeline-col {
+  min-width: 180px; flex: 1;
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 14px;
+}
+.pipeline-col-header {
+  font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--text-muted); margin-bottom: 12px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.pipeline-count {
+  background: var(--gold-glow); color: var(--gold);
+  border-radius: 20px; padding: 1px 7px;
+  font-size: 10px; font-weight: 600;
+}
+.pipeline-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px; padding: 12px;
+  margin-bottom: 8px;
+  transition: border-color .2s, transform .2s;
+  cursor: pointer;
+}
+.pipeline-card:hover { border-color: var(--border-hi); transform: translateX(3px); }
+.pipeline-card:last-child { margin-bottom: 0; }
+.pipeline-client { font-size: 11px; font-weight: 600; margin-bottom: 4px; }
+.pipeline-model  { font-size: 10px; color: var(--text-muted); margin-bottom: 8px; }
+.pipeline-price  {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 14px; color: var(--gold);
+}
+.pipeline-channel {
+  display: flex; justify-content: flex-end; margin-top: 6px;
+}
+
+/* ── VEHICLE GRID ────────────────────────────────────────────────────────── */
+.vehicle-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 24px; }
+
+.vehicle-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  transition: border-color .35s, transform .35s, box-shadow .35s;
+  cursor: pointer;
+  position: relative;
+}
+.vehicle-card:hover {
+  border-color: var(--border-hi);
+  transform: translateY(-6px);
+  box-shadow: 0 28px 70px rgba(0,0,0,.6), 0 0 50px rgba(201,168,76,.07);
+}
+
+/* ── image zone ── */
+.vehicle-img-area {
+  height: 210px;
+  position: relative; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.vehicle-img-bg {
+  position: absolute; inset: 0;
+  transition: transform .5s ease;
+}
+.vehicle-card:hover .vehicle-img-bg { transform: scale(1.04); }
+
+.vehicle-img-svg {
+  position: relative; z-index: 2;
+  width: 100%; height: 100%;
+  padding: 12px 18px 0;
+}
+.vehicle-img-svg svg { width: 100%; height: 100%; }
+
+/* glow under car */
+.vehicle-car-glow {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 60px; z-index: 1;
+}
+
+/* ── accent bar ── */
+.vehicle-accent-bar {
+  height: 2px; width: 100%;
+  position: relative; z-index: 3;
+}
+
+/* ── color + year strip ── */
+.vehicle-color-strip {
+  position: absolute; top: 14px; right: 14px; z-index: 4;
+  display: flex; align-items: center; gap: 7px;
+  background: rgba(10,10,10,.72);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 20px; padding: 4px 10px 4px 8px;
+}
+.vc-color-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  flex-shrink: 0; border: 1.5px solid rgba(255,255,255,.2);
+  box-shadow: 0 0 6px currentColor;
+}
+.vc-color-name {
+  font-size: 9px; color: rgba(255,255,255,.6);
+  letter-spacing: 1px; text-transform: uppercase; white-space: nowrap;
+}
+
+/* ── overlay on hover ── */
+.vehicle-overlay {
+  position: absolute; inset: 0; z-index: 5;
+  background: rgba(10,10,10,.88);
+  backdrop-filter: blur(6px);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 14px;
+  opacity: 0; transition: opacity .3s;
+  padding: 20px;
+}
+.vehicle-card:hover .vehicle-overlay { opacity: 1; }
+.vo-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 15px; font-weight: 600; color: var(--gold);
+  letter-spacing: 2px; text-transform: uppercase; text-align: center;
+}
+.vo-specs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px;
+  width: 100%;
+}
+.vo-spec {
+  display: flex; flex-direction: column; gap: 2px;
+}
+.vo-spec-label {
+  font-size: 8px; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.vo-spec-val {
+  font-size: 12px; font-weight: 600; color: var(--text);
+}
+.vo-cta {
+  border: 1px solid var(--gold); border-radius: 20px;
+  padding: 7px 22px; font-size: 10px; font-weight: 600;
+  letter-spacing: 2px; text-transform: uppercase; color: var(--gold);
+  transition: background .2s, color .2s;
+}
+.vo-cta:hover { background: var(--gold); color: var(--black); }
+
+/* ── card body ── */
+.vehicle-card-body { padding: 18px 18px 14px; }
+.vehicle-card-brand {
+  font-size: 9px; letter-spacing: 3px; text-transform: uppercase;
+  color: var(--gold); margin-bottom: 4px;
+}
+.vehicle-card-model {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 22px; font-weight: 600; color: var(--text);
+  margin-bottom: 14px; line-height: 1.1;
+}
+.vehicle-card-meta {
+  display: flex; justify-content: space-between; align-items: flex-end;
+}
+.vehicle-card-price {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 20px; color: var(--gold); font-weight: 600;
+}
+.vehicle-card-origin {
+  font-size: 9px; color: var(--text-muted);
+  letter-spacing: 1.5px; text-transform: uppercase;
+  line-height: 1.6;
+}
+
+/* ── specs bar ── */
+.vehicle-specs-bar {
+  display: flex; border-top: 1px solid var(--border);
+}
+.vehicle-spec-item {
+  flex: 1; padding: 10px 14px;
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.vehicle-spec-item:last-child { border-right: none; }
+.vsi-label {
+  font-size: 8px; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--text-dim);
+}
+.vsi-val {
+  font-size: 11px; font-weight: 600; color: var(--text);
+  letter-spacing: .5px;
+}
+
+/* ── card footer ── */
+.vehicle-card-footer {
+  padding: 10px 18px;
+  border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+  background: rgba(0,0,0,.2);
+}
+
+/* ── BRAND BAR ───────────────────────────────────────────────────────────── */
+.brand-bar {
+  display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 24px;
+}
+.brand-tag {
+  padding: 6px 16px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+  color: var(--text-muted); cursor: pointer;
+  transition: all .2s;
+}
+.brand-tag:hover, .brand-tag.active {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: var(--gold-glow);
+}
+
+/* ── STAT ROW ────────────────────────────────────────────────────────────── */
+.stat-row {
+  display: flex; align-items: center; gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(255,255,255,.04);
+}
+.stat-row:last-child { border-bottom: none; }
+.stat-row-icon {
+  width: 36px; height: 36px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; flex-shrink: 0;
+}
+.stat-row-info { flex: 1; }
+.stat-row-name { font-size: 11px; font-weight: 500; margin-bottom: 2px; }
+.stat-row-sub  { font-size: 10px; color: var(--text-muted); }
+.stat-row-val  { font-family: 'Cormorant Garamond', serif; font-size: 20px; color: var(--gold); }
+
+/* ── TIMELINE ────────────────────────────────────────────────────────────── */
+.timeline { display: flex; flex-direction: column; gap: 0; }
+.tl-item {
+  display: flex; gap: 16px; padding: 14px 0;
+  border-bottom: 1px solid rgba(255,255,255,.04);
+  position: relative;
+}
+.tl-item:last-child { border-bottom: none; }
+.tl-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  flex-shrink: 0; margin-top: 4px;
+  position: relative;
+}
+.tl-dot::before {
+  content: '';
+  position: absolute; inset: -3px;
+  border-radius: 50%; border: 1px solid currentColor;
+  opacity: .3;
+}
+.tl-dot.gold  { background: var(--gold); color: var(--gold); }
+.tl-dot.green { background: var(--green); color: var(--green); }
+.tl-dot.blue  { background: var(--blue); color: var(--blue); }
+.tl-content { flex: 1; }
+.tl-name { font-size: 11px; font-weight: 600; margin-bottom: 2px; }
+.tl-desc { font-size: 10px; color: var(--text-muted); }
+.tl-time { font-size: 9px; color: var(--text-dim); margin-top: 4px; letter-spacing: 1px; text-transform: uppercase; }
+
+/* ── CHANNEL DONUT LEGEND ────────────────────────────────────────────────── */
+.donut-legend { display: flex; flex-direction: column; gap: 10px; padding: 0 8px; }
+.dl-item { display: flex; align-items: center; gap: 10px; }
+.dl-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.dl-name { font-size: 11px; color: var(--text); flex: 1; }
+.dl-pct { font-family: 'Cormorant Garamond', serif; font-size: 16px; color: var(--gold); }
+
+/* ── MARQUEE ─────────────────────────────────────────────────────────────── */
+.marquee-wrap {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 40px;
+  overflow: hidden;
+  padding: 8px 0;
+  margin-bottom: 28px;
+}
+.marquee-track {
+  display: flex; gap: 0;
+  animation: marquee 30s linear infinite;
+  white-space: nowrap;
+}
+.marquee-track:hover { animation-play-state: paused; }
+.marquee-item {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 0 32px; font-size: 10px;
+  letter-spacing: 2px; text-transform: uppercase;
+  color: var(--text-muted);
+  border-right: 1px solid var(--border);
+}
+.marquee-item span { color: var(--gold); font-weight: 600; }
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+/* ── COUNTER ANIMATION ───────────────────────────────────────────────────── */
+@keyframes countUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.count-anim { animation: countUp .6s ease forwards; }
+
+/* ── GLOW LINE ───────────────────────────────────────────────────────────── */
+.glow-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--gold) 50%, transparent 100%);
+  opacity: .25; margin: 24px 0;
+}
+
+/* ── SEARCH & FILTER ─────────────────────────────────────────────────────── */
+.search-row { display: flex; gap: 12px; margin-bottom: 24px; align-items: center; }
+.search-input {
+  flex: 1; background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 16px;
+  color: var(--text); font-family: 'Montserrat', sans-serif;
+  font-size: 12px; outline: none;
+  transition: border-color .2s;
+}
+.search-input:focus { border-color: var(--gold); }
+.search-input::placeholder { color: var(--text-dim); }
+
+.filter-btn {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 16px;
+  color: var(--text-muted); font-size: 11px;
+  cursor: pointer; letter-spacing: 1px; text-transform: uppercase;
+  transition: all .2s; font-family: 'Montserrat', sans-serif;
+  white-space: nowrap;
+}
+.filter-btn:hover { border-color: var(--gold); color: var(--gold); background: var(--gold-glow); }
+
+/* ── MB helpers ──────────────────────────────────────────────────────────── */
+.mb-8  { margin-bottom: 8px; }
+.mb-16 { margin-bottom: 16px; }
+.mb-20 { margin-bottom: 20px; }
+.mb-28 { margin-bottom: 28px; }
+.mt-8  { margin-top: 8px; }
+.mt-16 { margin-top: 16px; }
+
+/* ── FOOTER BAR ──────────────────────────────────────────────────────────── */
+.footer-bar {
+  margin-top: 40px; padding: 16px 0;
+  border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.footer-brand {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 14px; color: var(--gold); letter-spacing: 3px;
+}
+.footer-note { font-size: 9px; color: var(--text-dim); letter-spacing: 2px; text-transform: uppercase; }
+
+/* ── TOOLTIP ─────────────────────────────────────────────────────────────── */
+[data-tip] { position: relative; }
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute; bottom: calc(100% + 8px); left: 50%;
+  transform: translateX(-50%);
+  background: var(--card-2); border: 1px solid var(--border);
+  color: var(--text); font-size: 10px; white-space: nowrap;
+  padding: 4px 10px; border-radius: 4px;
+  pointer-events: none; opacity: 0; transition: opacity .2s;
+  z-index: 999;
+}
+[data-tip]:hover::after { opacity: 1; }
+
+/* ── TYPOGRAPHY SCALE (clamp responsive) ────────────────────────────────── */
+:root {
+  --text-xs:   clamp(0.70rem, 0.68rem + 0.10vw, 0.75rem);
+  --text-sm:   clamp(0.85rem, 0.82rem + 0.15vw, 0.875rem);
+  --text-base: clamp(1rem,    0.96rem + 0.20vw, 1.0625rem);
+  --text-lg:   clamp(1.15rem, 1.10rem + 0.25vw, 1.25rem);
+  --text-xl:   clamp(1.30rem, 1.20rem + 0.50vw, 1.50rem);
+  --text-2xl:  clamp(1.60rem, 1.40rem + 1.00vw, 2.00rem);
+  --text-3xl:  clamp(2.00rem, 1.70rem + 1.50vw, 2.75rem);
+}
+
+/* ── HERO IA SECTION ─────────────────────────────────────────────────────── */
+.hero-ia {
+  position: relative;
+  background: linear-gradient(135deg, #0d0b07 0%, #121008 40%, #0a0c0a 100%);
+  border: 1px solid rgba(201,168,76,0.35);
+  border-radius: 20px;
+  padding: 32px 36px;
+  margin-bottom: 32px;
+  overflow: hidden;
+}
+.hero-ia::before {
+  content: '';
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse at 10% 50%, rgba(201,168,76,0.08) 0%, transparent 55%),
+    radial-gradient(ellipse at 90% 20%, rgba(46,204,113,0.05) 0%, transparent 50%);
+  pointer-events: none;
+}
+.hero-ia::after {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--gold) 30%, var(--gold-light) 50%, var(--gold) 70%, transparent 100%);
+  opacity: .7;
+}
+.hero-ia-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 28px; flex-wrap: wrap; gap: 12px;
+}
+.hero-ia-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(1.4rem, 1.2rem + 1vw, 2.2rem);
+  font-weight: 600; color: var(--gold);
+  letter-spacing: 2px;
+  display: flex; align-items: center; gap: 10px;
+}
+.hero-ia-subtitle {
+  font-size: var(--text-xs); letter-spacing: 2.5px; text-transform: uppercase;
+  color: var(--text-muted); margin-top: 4px;
+}
+.hero-ia-badge {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(46,204,113,0.12);
+  border: 1px solid rgba(46,204,113,0.3);
+  border-radius: 20px; padding: 6px 14px;
+  font-size: 10px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--green);
+}
+.hero-ia-badge-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: pulse-dot 1.5s infinite;
+}
+.hero-ia-metrics {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px;
+}
+.hero-ia-metric {
+  background: rgba(0,0,0,0.35);
+  border: 1px solid rgba(201,168,76,0.12);
+  border-radius: 14px; padding: 20px 18px;
+  position: relative; overflow: hidden;
+  transition: border-color .3s, transform .3s;
+}
+.hero-ia-metric:hover {
+  border-color: rgba(201,168,76,0.35);
+  transform: translateY(-3px);
+}
+.hero-ia-metric-label {
+  font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--text-muted); margin-bottom: 16px;
+}
+.hero-ia-compare {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+}
+.hero-ia-after {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(1.6rem, 1.3rem + 1.5vw, 2.6rem);
+  font-weight: 700; color: var(--gold);
+  line-height: 1;
+  animation: gold-shimmer 3s ease-in-out infinite;
+  background: linear-gradient(90deg, var(--gold-dim) 0%, var(--gold-light) 40%, var(--gold) 60%, var(--gold-light) 80%, var(--gold-dim) 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+@keyframes gold-shimmer {
+  0%   { background-position: 200% center; }
+  100% { background-position: -200% center; }
+}
+.hero-ia-before {
+  font-size: clamp(0.75rem, 0.70rem + 0.2vw, 0.875rem);
+  color: var(--red);
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+.hero-ia-separator {
+  font-size: 10px; color: var(--text-dim);
+}
+.hero-ia-metric-sub {
+  font-size: 9px; color: var(--text-dim); margin-top: 6px; letter-spacing: 1px;
+}
+.hero-ia-metric-icon {
+  position: absolute; right: 12px; bottom: 8px;
+  font-size: 32px; opacity: .06; pointer-events: none;
+}
+
+/* ── KPI CARD — glow upgrade ─────────────────────────────────────────────── */
+.kpi-card:hover {
+  border-color: var(--border-hi);
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 1px rgba(201,168,76,0.15), 0 8px 40px rgba(0,0,0,.7), 0 0 60px rgba(201,168,76,0.12);
+}
+
+/* ── GOLD VALUE SHIMMER (subtil permanent) ───────────────────────────────── */
+.kpi-value.gold {
+  background: linear-gradient(90deg, var(--gold-dim) 0%, var(--gold-light) 30%, var(--gold) 50%, var(--gold-light) 70%, var(--gold-dim) 100%);
+  background-size: 250% auto;
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: gold-shimmer 4s ease-in-out infinite;
+}
+
+/* ── TOPBAR STATUS IA ────────────────────────────────────────────────────── */
+.topbar-ia-status {
+  display: flex; align-items: center; gap: 8px;
+  font-size: clamp(0.6rem, 0.58rem + 0.15vw, 0.7rem);
+  font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--green);
+  background: rgba(46,204,113,0.1);
+  border: 1px solid rgba(46,204,113,0.25);
+  border-radius: 20px; padding: 5px 12px;
+}
+.topbar-ia-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--green); box-shadow: 0 0 10px var(--green), 0 0 20px var(--green);
+  animation: ia-pulse 1.8s ease-in-out infinite;
+}
+@keyframes ia-pulse {
+  0%,100% { opacity: 1; box-shadow: 0 0 10px var(--green), 0 0 20px var(--green); }
+  50% { opacity: .6; box-shadow: 0 0 6px var(--green); }
+}
+
+/* ── SIDEBAR TOOLTIPS (collapsed) ───────────────────────────────────────── */
+.nav-item[data-tip]::after {
+  bottom: auto; top: 50%; transform: translateY(-50%);
+  left: calc(100% + 12px);
+  white-space: nowrap;
+  opacity: 0; transition: opacity .2s;
+  pointer-events: none;
+}
+.sidebar:not(:hover) .nav-item[data-tip]:hover::after { opacity: 1; }
+
+/* ── SECTION IA LIVE ─────────────────────────────────────────────────────── */
+.ia-live-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+.ia-kpi-strip {
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 16px;
+  margin-bottom: 28px;
+}
+.ia-kpi {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px; padding: 18px 20px;
+  position: relative; overflow: hidden;
+  transition: border-color .3s;
+}
+.ia-kpi:hover { border-color: rgba(46,204,113,0.4); }
+.ia-kpi-label {
+  font-size: 9px; letter-spacing: 2.5px; text-transform: uppercase;
+  color: var(--text-muted); margin-bottom: 8px;
+}
+.ia-kpi-value {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 2.2rem; font-weight: 600; color: var(--green);
+  line-height: 1;
+}
+.ia-kpi-sub {
+  font-size: 10px; color: var(--text-muted); margin-top: 4px;
+}
+.ia-kpi-bg { position: absolute; right: -8px; bottom: -8px; font-size: 60px; opacity: .05; }
+
+.ia-timeline-item {
+  display: flex; gap: 14px; padding: 14px 0;
+  border-bottom: 1px solid rgba(255,255,255,.04);
+  align-items: flex-start;
+}
+.ia-timeline-item:last-child { border-bottom: none; }
+.ia-tl-dot-wrap {
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  flex-shrink: 0; padding-top: 4px;
+}
+.ia-tl-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px rgba(46,204,113,.5);
+  flex-shrink: 0;
+  animation: live-pulse 2.5s ease-in-out infinite;
+}
+@keyframes live-pulse {
+  0%,100% { box-shadow: 0 0 8px rgba(46,204,113,.5); }
+  50%      { box-shadow: 0 0 18px rgba(46,204,113,.8), 0 0 30px rgba(46,204,113,.3); }
+}
+.ia-tl-content { flex: 1; min-width: 0; }
+.ia-tl-name { font-size: 12px; font-weight: 600; margin-bottom: 3px; color: var(--text); }
+.ia-tl-detail { font-size: 10px; color: var(--text-muted); margin-bottom: 3px; line-height: 1.5; }
+.ia-tl-time { font-size: 9px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; }
+.ia-niveau-badge {
+  display: inline-block; padding: 2px 8px; border-radius: 20px;
+  font-size: 8px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+  vertical-align: middle; margin-left: 6px;
+}
+.badge-ia-hot  { background: rgba(231,76,60,.15); color: var(--red); border: 1px solid rgba(231,76,60,.25); }
+.badge-ia-warm { background: rgba(230,126,34,.15); color: var(--orange); border: 1px solid rgba(230,126,34,.25); }
+.badge-ia-cool { background: var(--blue-dim); color: var(--blue); border: 1px solid rgba(52,152,219,.25); }
+
+.ia-live-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: rgba(46,204,113,.12); border: 1px solid rgba(46,204,113,.3);
+  border-radius: 20px; padding: 3px 10px;
+  font-size: 9px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--green);
+}
+.ia-live-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--green);
+  animation: live-pulse 1.5s ease-in-out infinite;
+}
+
+.sav-ticket {
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px 16px;
+  margin-bottom: 10px;
+  transition: border-color .2s;
+}
+.sav-ticket:last-child { margin-bottom: 0; }
+.sav-ticket:hover { border-color: rgba(201,168,76,.3); }
+.sav-ticket-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.sav-ticket-id { font-size: 10px; color: var(--gold); font-weight: 600; letter-spacing: 1px; }
+.sav-ticket-type { font-size: 9px; color: var(--text-muted); }
+.sav-ticket-resume { font-size: 11px; color: var(--text); line-height: 1.5; }
+.sav-ticket-date { font-size: 9px; color: var(--text-dim); margin-top: 6px; letter-spacing: 1px; }
+
+/* ── DONUT LEGEND ─ canaux couleurs marques ──────────────────────────────── */
+.dl-item { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.dl-dot  { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.dl-emoji { font-size: 14px; flex-shrink: 0; }
+.dl-name  { font-size: 11px; color: var(--text); flex: 1; }
+.dl-pct   { font-family: 'Cormorant Garamond', serif; font-size: 16px; color: var(--gold); }
+
+/* ── FOOTER POWERED BY ───────────────────────────────────────────────────── */
+.footer-powered {
+  font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase;
+  color: var(--text-dim);
+  display: flex; align-items: center; gap: 6px;
+}
+.footer-powered .pw-sep { color: rgba(201,168,76,.3); }
+.footer-powered .pw-nox { color: var(--gold); font-weight: 700; }
+.footer-powered .pw-n8n { color: #EA4B71; font-weight: 700; }
+.footer-powered .pw-sb  { color: #3ECF8E; font-weight: 700; }
+
+/* ── BOTTOM NAV BAR (mobile) ─────────────────────────────────────────────── */
+.bottom-nav {
+  display: none;
+  position: fixed; bottom: 0; left: 0; right: 0;
+  height: 60px; z-index: 200;
+  background: rgba(17,17,17,0.96);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+  justify-content: space-around; align-items: center;
+  padding: 0 8px;
+}
+.bottom-nav-item {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  min-width: 44px; min-height: 44px;
+  justify-content: center;
+  cursor: pointer; color: var(--text-muted);
+  transition: color .2s; border-radius: 10px; padding: 6px 10px;
+  font-size: 9px; letter-spacing: 1px; text-transform: uppercase;
+}
+.bottom-nav-item.active, .bottom-nav-item:hover { color: var(--gold); }
+.bottom-nav-item-icon { font-size: 18px; }
+
+/* ── RESPONSIVE ──────────────────────────────────────────────────────────── */
+@media (max-width: 1200px) {
+  .grid-4 { grid-template-columns: repeat(2, 1fr); }
+  .grid-2-1, .grid-1-2 { grid-template-columns: 1fr; }
+  .hero-ia-metrics { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 800px) {
+  .main { padding: 16px 12px 80px; }
+  .grid-3, .grid-2 { grid-template-columns: 1fr; }
+  .grid-4 { grid-template-columns: repeat(2, 1fr); }
+  .topbar { left: 0; padding: 0 16px; }
+  .sidebar { display: none; }
+  .main { margin-left: 0; }
+  .bottom-nav { display: flex; }
+  .hero-ia { padding: 20px 16px; }
+  .hero-ia-metrics { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .ia-kpi-strip { grid-template-columns: 1fr; gap: 10px; }
+  .ia-live-grid { grid-template-columns: 1fr; }
+  .topbar-date { display: none; }
+  .page-title { font-size: clamp(1.5rem, 1.3rem + 1.5vw, 2.2rem); }
+  .kpi-value { font-size: 2rem; }
+  .filter-btn { font-size: 9px; padding: 8px 10px; }
+  button, .filter-btn, .brand-tag, .vo-cta { min-height: 44px; }
+}
+@media (max-width: 480px) {
+  .grid-4 { grid-template-columns: 1fr; }
+  .hero-ia-metrics { grid-template-columns: 1fr; }
+  .hero-ia-title { font-size: 1.2rem; }
+}
+
+</style>
+</head>
+<body>
+
+<!-- ── SIDEBAR ── -->
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-logo">EML</div>
+
+  <a class="nav-item active" onclick="showSection('overview',this)" data-tip="Vue Générale">
+    <span class="nav-icon">◈</span>
+    <span class="nav-label">Vue Générale</span>
+  </a>
+  <a class="nav-item" onclick="showSection('catalogue',this)" data-tip="Catalogue">
+    <span class="nav-icon">🚗</span>
+    <span class="nav-label">Catalogue</span>
+  </a>
+  <a class="nav-item" onclick="showSection('leads',this)" data-tip="Leads & Clients">
+    <span class="nav-icon">◎</span>
+    <span class="nav-label">Leads & Clients</span>
+  </a>
+  <a class="nav-item" onclick="showSection('commandes',this)" data-tip="Commandes">
+    <span class="nav-icon">◻</span>
+    <span class="nav-label">Commandes</span>
+  </a>
+  <a class="nav-item" onclick="showSection('analytics',this)" data-tip="Analytics">
+    <span class="nav-icon">◈</span>
+    <span class="nav-label">Analytics</span>
+  </a>
+  <a class="nav-item" onclick="showSection('ia',this)" data-tip="IA Live">
+    <span class="nav-icon">🤖</span>
+    <span class="nav-label">IA Live</span>
+  </a>
+</nav>
+
+<!-- ── BOTTOM NAV (mobile) ── -->
+<nav class="bottom-nav" id="bottom-nav">
+  <div class="bottom-nav-item active" onclick="showSection('overview',this);syncBottomNav(this)">
+    <span class="bottom-nav-item-icon">◈</span>
+    <span>Overview</span>
+  </div>
+  <div class="bottom-nav-item" onclick="showSection('catalogue',this);syncBottomNav(this)">
+    <span class="bottom-nav-item-icon">🚗</span>
+    <span>Catalogue</span>
+  </div>
+  <div class="bottom-nav-item" onclick="showSection('leads',this);syncBottomNav(this)">
+    <span class="bottom-nav-item-icon">◎</span>
+    <span>Leads</span>
+  </div>
+  <div class="bottom-nav-item" onclick="showSection('commandes',this);syncBottomNav(this)">
+    <span class="bottom-nav-item-icon">◻</span>
+    <span>Commandes</span>
+  </div>
+  <div class="bottom-nav-item" onclick="showSection('ia',this);syncBottomNav(this)">
+    <span class="bottom-nav-item-icon">🤖</span>
+    <span>IA Live</span>
+  </div>
+</nav>
+
+<!-- ── TOPBAR ── -->
+<header class="topbar">
+  <div class="topbar-left">
+    <div class="topbar-title">EML AUTOMOBILE</div>
+    <div class="topbar-sub">Route de l'Aéroport · Ngor Almadies · Dakar</div>
+  </div>
+  <div class="topbar-right">
+    <div class="topbar-date" id="live-date"></div>
+    <div class="topbar-ia-status">
+      <div class="topbar-ia-dot"></div>
+      <span>IA ACTIVE</span>
+    </div>
+    <div class="topbar-status" id="db-status" style="font-size:10px">
+      <div class="status-dot" id="db-dot" style="background:var(--text-dim);box-shadow:none"></div>
+      <span id="db-label">Connexion...</span>
+    </div>
+    <button onclick="refreshAll()" style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:6px 14px;color:var(--text-muted);font-family:'Montserrat',sans-serif;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;transition:all .2s;min-height:36px" onmouseover="this.style.borderColor='var(--gold)';this.style.color='var(--gold)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-muted)'">↺ Rafraîchir</button>
+    <div class="topbar-avatar" data-tip="Admin">A</div>
+  </div>
+</header>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     SECTION 1 — VUE GÉNÉRALE
+══════════════════════════════════════════════════════════════════════════ -->
+<main class="main">
+
+<section class="section active" id="sec-overview">
+
+  <!-- Marquee ticker -->
+  <div class="marquee-wrap">
+    <div class="marquee-track" id="ticker">
+      <span class="marquee-item">Rolls-Royce Cullinan <span>250M FCFA</span></span>
+      <span class="marquee-item">Lamborghini Urus S <span>165M FCFA</span></span>
+      <span class="marquee-item">Range Rover Autobiography <span>125M FCFA</span></span>
+      <span class="marquee-item">Mercedes GLS Maybach <span>135M FCFA</span></span>
+      <span class="marquee-item">BMW XM Label Red <span>145M FCFA</span></span>
+      <span class="marquee-item">Cadillac Escalade ESV <span>85M FCFA</span></span>
+      <span class="marquee-item">Lexus LX 600 F Sport <span>78M FCFA</span></span>
+      <span class="marquee-item">Rolls-Royce Ghost Extended <span>290M FCFA</span></span>
+      <!-- duplicate for seamless loop -->
+      <span class="marquee-item">Rolls-Royce Cullinan <span>250M FCFA</span></span>
+      <span class="marquee-item">Lamborghini Urus S <span>165M FCFA</span></span>
+      <span class="marquee-item">Range Rover Autobiography <span>125M FCFA</span></span>
+      <span class="marquee-item">Mercedes GLS Maybach <span>135M FCFA</span></span>
+      <span class="marquee-item">BMW XM Label Red <span>145M FCFA</span></span>
+      <span class="marquee-item">Cadillac Escalade ESV <span>85M FCFA</span></span>
+      <span class="marquee-item">Lexus LX 600 F Sport <span>78M FCFA</span></span>
+      <span class="marquee-item">Rolls-Royce Ghost Extended <span>290M FCFA</span></span>
+    </div>
+  </div>
+
+  <div class="page-header">
+    <div>
+      <div class="page-title">Vue <span>Générale</span></div>
+      <div class="page-subtitle">Dashboard commercial — Période Janv. 2025 – Mai 2026</div>
+    </div>
+    <div class="period-badge">Mai 2026</div>
+  </div>
+
+  <!-- ─────── HERO IA ─────── -->
+  <div class="hero-ia">
+    <div class="hero-ia-header">
+      <div>
+        <div class="hero-ia-title">⚡ IA COMMERCIALE ACTIVE</div>
+        <div class="hero-ia-subtitle">Automatisation commerciale · n8n × Supabase × Claude AI</div>
+      </div>
+      <div class="hero-ia-badge">
+        <div class="hero-ia-badge-dot"></div>
+        Opérationnel 24/7
+      </div>
+    </div>
+    <div class="hero-ia-metrics">
+      <div class="hero-ia-metric">
+        <div class="hero-ia-metric-label">Temps de Réponse</div>
+        <div class="hero-ia-compare">
+          <div class="hero-ia-after">&lt; 5 sec</div>
+          <div class="hero-ia-separator">vs</div>
+          <div class="hero-ia-before">2–4 heures</div>
+        </div>
+        <div class="hero-ia-metric-sub">APRÈS · IA / AVANT · Manuel</div>
+        <div class="hero-ia-metric-icon">⚡</div>
+      </div>
+      <div class="hero-ia-metric">
+        <div class="hero-ia-metric-label">Disponibilité</div>
+        <div class="hero-ia-compare">
+          <div class="hero-ia-after">24h / 7j</div>
+          <div class="hero-ia-separator">vs</div>
+          <div class="hero-ia-before">8h / jour</div>
+        </div>
+        <div class="hero-ia-metric-sub">APRÈS · IA / AVANT · Équipe</div>
+        <div class="hero-ia-metric-icon">🌐</div>
+      </div>
+      <div class="hero-ia-metric">
+        <div class="hero-ia-metric-label">Qualification Lead</div>
+        <div class="hero-ia-compare">
+          <div class="hero-ia-after">Auto</div>
+          <div class="hero-ia-separator">vs</div>
+          <div class="hero-ia-before">20 min</div>
+        </div>
+        <div class="hero-ia-metric-sub">APRÈS · IA / AVANT · Conseiller</div>
+        <div class="hero-ia-metric-icon">🎯</div>
+      </div>
+      <div class="hero-ia-metric">
+        <div class="hero-ia-metric-label">Par Semaine</div>
+        <div class="hero-ia-compare">
+          <div class="hero-ia-after">~40h</div>
+        </div>
+        <div class="hero-ia-metric-sub" style="color:var(--green)">Économisées grâce à l'IA</div>
+        <div class="hero-ia-metric-icon">📈</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="grid-4 mb-28">
+    <div class="kpi-card">
+      <div class="kpi-icon gold">💎</div>
+      <div class="kpi-label">Chiffre d'Affaires</div>
+      <div class="kpi-value gold" data-count="2847">0</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:-4px;margin-bottom:12px">millions FCFA</div>
+      <span class="kpi-badge up">↑ +24% vs N-1</span>
+      <div class="kpi-bg-icon">💰</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon green">🚗</div>
+      <div class="kpi-label">Véhicules Livrés</div>
+      <div class="kpi-value" data-count="17">0</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:-4px;margin-bottom:12px">unités 2025-2026</div>
+      <span class="kpi-badge up">↑ +6 vs N-1</span>
+      <div class="kpi-bg-icon">🏁</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon blue">◎</div>
+      <div class="kpi-label">Leads Actifs</div>
+      <div class="kpi-value" data-count="27">0</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:-4px;margin-bottom:12px">prospects qualifiés</div>
+      <span class="kpi-badge neutral">8 en négociation</span>
+      <div class="kpi-bg-icon">🎯</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon orange">◻</div>
+      <div class="kpi-label">Commandes En Cours</div>
+      <div class="kpi-value" data-count="8">0</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:-4px;margin-bottom:12px">en importation/prépa.</div>
+      <span class="kpi-badge kpi-badge-orange">3 prêts à livrer</span>
+      <div class="kpi-bg-icon">📦</div>
+    </div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="grid-2-1 mb-28">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Évolution des ventes</div>
+          <div class="card-title-main">Revenus mensuels</div>
+        </div>
+        <div class="period-badge">2025 – 2026</div>
+      </div>
+      <div class="card-body">
+        <div class="chart-container" style="height:220px">
+          <canvas id="chart-revenue"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Acquisition leads</div>
+          <div class="card-title-main">Par canal</div>
+        </div>
+      </div>
+      <div class="card-body" style="display:flex;align-items:center;gap:24px">
+        <div style="flex:1;min-height:220px;display:flex;align-items:center">
+          <canvas id="chart-channels"></canvas>
+        </div>
+        <div class="donut-legend">
+          <div class="dl-item"><span class="dl-emoji">💬</span><div class="dl-dot" style="background:#25D366"></div><span class="dl-name">WhatsApp</span><span class="dl-pct">35%</span></div>
+          <div class="dl-item"><span class="dl-emoji">📸</span><div class="dl-dot" style="background:#E1306C"></div><span class="dl-name">Instagram</span><span class="dl-pct">22%</span></div>
+          <div class="dl-item"><span class="dl-emoji">👤</span><div class="dl-dot" style="background:#1877F2"></div><span class="dl-name">Facebook</span><span class="dl-pct">18%</span></div>
+          <div class="dl-item"><span class="dl-emoji">🎵</span><div class="dl-dot" style="background:#69C9D0"></div><span class="dl-name">TikTok</span><span class="dl-pct">10%</span></div>
+          <div class="dl-item"><span class="dl-emoji">📞</span><div class="dl-dot" style="background:#2ECC71"></div><span class="dl-name">Téléphone</span><span class="dl-pct">10%</span></div>
+          <div class="dl-item"><span class="dl-emoji">⭐</span><div class="dl-dot" style="background:#C9A84C"></div><span class="dl-name">Référence</span><span class="dl-pct">5%</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom row -->
+  <div class="grid-3 mb-28">
+
+    <!-- Top marques -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title-main">Top Marques</div>
+        <span class="badge badge-gold">par CA</span>
+      </div>
+      <div class="card-body">
+        <div class="progress-wrap" id="brand-progress">
+          <div class="progress-item">
+            <div class="progress-info">
+              <span class="progress-name">Rolls-Royce</span>
+              <span class="progress-val">~302M</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" data-w="100"></div></div>
+          </div>
+          <div class="progress-item">
+            <div class="progress-info">
+              <span class="progress-name">Lamborghini</span>
+              <span class="progress-val">~264M</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" data-w="87"></div></div>
+          </div>
+          <div class="progress-item">
+            <div class="progress-info">
+              <span class="progress-name">Range Rover</span>
+              <span class="progress-val">~104M</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" data-w="63"></div></div>
+          </div>
+          <div class="progress-item">
+            <div class="progress-info">
+              <span class="progress-name">Mercedes-Benz</span>
+              <span class="progress-val">~99M</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" data-w="58"></div></div>
+          </div>
+          <div class="progress-item">
+            <div class="progress-info">
+              <span class="progress-name">BMW</span>
+              <span class="progress-val">~93M</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" data-w="52"></div></div>
+          </div>
+          <div class="progress-item">
+            <div class="progress-info">
+              <span class="progress-name">Cadillac</span>
+              <span class="progress-val">~78M</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" data-w="42"></div></div>
+          </div>
+          <div class="progress-item">
+            <div class="progress-info">
+              <span class="progress-name">Lexus</span>
+              <span class="progress-val">~66M</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" data-w="36"></div></div>
+          </div>
+          <div class="progress-item">
+            <div class="progress-info">
+              <span class="progress-name">Toyota</span>
+              <span class="progress-val">~48M</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" data-w="28"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Activité récente -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title-main">Activité Récente</div>
+        <span class="badge badge-green">Live</span>
+      </div>
+      <div class="card-body">
+        <div class="timeline">
+          <div class="tl-item">
+            <div class="tl-dot gold"></div>
+            <div class="tl-content">
+              <div class="tl-name">Commande signée — Rolls-Royce Ghost</div>
+              <div class="tl-desc">Client VVIP · Visite privée · Paiement comptant</div>
+              <div class="tl-time">Aujourd'hui · 14h32</div>
+            </div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot green"></div>
+            <div class="tl-content">
+              <div class="tl-name">Livraison effectuée — BMW X7 M60i</div>
+              <div class="tl-desc">Conseiller : Aminata Diallo · Dakar Plateau</div>
+              <div class="tl-time">Aujourd'hui · 11h15</div>
+            </div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot blue"></div>
+            <div class="tl-content">
+              <div class="tl-name">Nouveau lead — Instagram</div>
+              <div class="tl-desc">Intérêt : Lamborghini Urus · Budget qualifié</div>
+              <div class="tl-time">Hier · 18h47</div>
+            </div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot gold"></div>
+            <div class="tl-content">
+              <div class="tl-name">RDV planifié — Cadillac Escalade</div>
+              <div class="tl-desc">Société / Flotte · 3 véhicules potentiels</div>
+              <div class="tl-time">Hier · 10h02</div>
+            </div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot green"></div>
+            <div class="tl-content">
+              <div class="tl-name">Acompte reçu — Range Rover Autobiography</div>
+              <div class="tl-desc">30% · Importation Dubaï en cours</div>
+              <div class="tl-time">06/05/2026 · 09h20</div>
+            </div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot blue"></div>
+            <div class="tl-content">
+              <div class="tl-name">Nouveau lead — WhatsApp</div>
+              <div class="tl-desc">Intérêt : Mercedes AMG G63 · En qualification</div>
+              <div class="tl-time">05/05/2026 · 16h33</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stock par statut -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title-main">État du Stock</div>
+      </div>
+      <div class="card-body">
+        <div style="height:200px;display:flex;align-items:center">
+          <canvas id="chart-stock"></canvas>
+        </div>
+        <div class="glow-line"></div>
+        <div class="stat-row">
+          <div class="stat-row-icon" style="background:var(--green-dim)">🟢</div>
+          <div class="stat-row-info">
+            <div class="stat-row-name">Neufs en stock</div>
+            <div class="stat-row-sub">Disponibles immédiatement</div>
+          </div>
+          <div class="stat-row-val">21</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-row-icon" style="background:var(--orange-dim)">🟡</div>
+          <div class="stat-row-info">
+            <div class="stat-row-name">Occasion certifiés</div>
+            <div class="stat-row-sub">Inspectés · garantis</div>
+          </div>
+          <div class="stat-row-val">5</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-row-icon" style="background:var(--blue-dim)">🔵</div>
+          <div class="stat-row-info">
+            <div class="stat-row-name">Sur commande</div>
+            <div class="stat-row-sub">Configuration exclusive</div>
+          </div>
+          <div class="stat-row-val">2</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer-bar">
+    <div class="footer-brand">EML AUTOMOBILE</div>
+    <div class="footer-powered">
+      Propulsé par
+      <span class="pw-sep">·</span>
+      <span class="pw-nox">NOX</span>
+      <span class="pw-sep">×</span>
+      <span class="pw-n8n">n8n</span>
+      <span class="pw-sep">×</span>
+      <span class="pw-sb">Supabase</span>
+    </div>
+    <div class="footer-note">Confidentiel · Usage interne · Mai 2026</div>
+  </div>
+
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     SECTION 2 — CATALOGUE
+══════════════════════════════════════════════════════════════════════════ -->
+<section class="section" id="sec-catalogue">
+
+  <div class="page-header">
+    <div>
+      <div class="page-title">Catalogue <span>Véhicules</span></div>
+      <div class="page-subtitle">28 modèles · Neuf, Occasion certifiée, Sur commande</div>
+    </div>
+    <div class="period-badge">28 véhicules</div>
+  </div>
+
+  <div class="search-row">
+    <input class="search-input" type="text" placeholder="Rechercher un modèle, une marque..." id="cat-search" oninput="filterCatalogue()">
+    <button class="filter-btn" onclick="filterBrand('all')">Tous</button>
+    <button class="filter-btn" onclick="filterBrand('Rolls-Royce')">Rolls-Royce</button>
+    <button class="filter-btn" onclick="filterBrand('Lamborghini')">Lamborghini</button>
+    <button class="filter-btn" onclick="filterBrand('BMW')">BMW</button>
+    <button class="filter-btn" onclick="filterBrand('Mercedes')">Mercedes</button>
+    <button class="filter-btn" onclick="filterBrand('Range Rover')">Range Rover</button>
+  </div>
+
+  <div class="vehicle-grid" id="vehicle-grid"></div>
+
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     SECTION 3 — LEADS & CLIENTS
+══════════════════════════════════════════════════════════════════════════ -->
+<section class="section" id="sec-leads">
+
+  <div class="page-header">
+    <div>
+      <div class="page-title">Leads & <span>Clients</span></div>
+      <div class="page-subtitle">Pipeline commercial · 40 contacts qualifiés</div>
+    </div>
+    <div class="period-badge">40 contacts</div>
+  </div>
+
+  <!-- Pipeline Kanban -->
+  <div class="card mb-28">
+    <div class="card-header">
+      <div class="card-title-main">Pipeline Commercial</div>
+      <span class="badge badge-gold">Vue Kanban</span>
+    </div>
+    <div class="card-body" style="overflow-x:auto">
+      <div class="pipeline">
+        <div class="pipeline-col">
+          <div class="pipeline-col-header">Nouveau <span class="pipeline-count">8</span></div>
+          <div class="pipeline-card">
+            <div class="pipeline-client">Abdoulaye D.</div>
+            <div class="pipeline-model">Lamborghini Urus S</div>
+            <div class="pipeline-price">165M FCFA</div>
+            <div class="pipeline-channel"><span class="badge badge-gold" style="font-size:8px">Instagram</span></div>
+          </div>
+          <div class="pipeline-card">
+            <div class="pipeline-client">Fatou S.</div>
+            <div class="pipeline-model">Mercedes AMG G63</div>
+            <div class="pipeline-price">110M FCFA</div>
+            <div class="pipeline-channel"><span class="badge badge-blue" style="font-size:8px">WhatsApp</span></div>
+          </div>
+          <div class="pipeline-card">
+            <div class="pipeline-client">Cheikh N.</div>
+            <div class="pipeline-model">BMW XM Label Red</div>
+            <div class="pipeline-price">145M FCFA</div>
+            <div class="pipeline-channel"><span class="badge badge-dim" style="font-size:8px">TikTok</span></div>
+          </div>
+        </div>
+
+        <div class="pipeline-col">
+          <div class="pipeline-col-header">Qualifié <span class="pipeline-count">7</span></div>
+          <div class="pipeline-card">
+            <div class="pipeline-client">Ibrahima D.</div>
+            <div class="pipeline-model">Range Rover Autobiography</div>
+            <div class="pipeline-price">125M FCFA</div>
+            <div class="pipeline-channel"><span class="badge badge-gold" style="font-size:8px">Référence</span></div>
+          </div>
+          <div class="pipeline-card">
+            <div class="pipeline-client">Aissatou B.</div>
+            <div class="pipeline-model">Rolls-Royce Cullinan</div>
+            <div class="pipeline-price">250M FCFA</div>
+            <div class="pipeline-channel"><span class="badge badge-blue" style="font-size:8px">WhatsApp</span></div>
+          </div>
+          <div class="pipeline-card">
+            <div class="pipeline-client">El Hadji M.</div>
+            <div class="pipeline-model">Cadillac Escalade ESV</div>
+            <div class="pipeline-price">85M FCFA</div>
+            <div class="pipeline-channel"><span class="badge badge-orange" style="font-size:8px">Facebook</span></div>
+          </div>
+        </div>
+
+        <div class="pipeline-col">
+          <div class="pipeline-col-header">RDV Planifié <span class="pipeline-count">5</span></div>
+          <div class="pipeline-card">
+            <div class="pipeline-client">Mamadou C.</div>
+            <div class="pipeline-model">Mercedes GLS Maybach</div>
+            <div class="pipeline-price">135M FCFA</div>
+            <div class="pipeline-channel"><span class="badge badge-green" style="font-size:8px">Téléphone</span></div>
+          </div>
+          <div class="pipeline-card">
+            <div class="pipeline-client">Rokhaya F.</div>
+            <div class="pipeline-model">Lexus LX 600</div>
+            <div class="pipeline-price">78M FCFA</div>
+            <div class="pipeline-channel"><span class="badge badge-gold" style="font-size:8px">Instagram</span></div>
+          </div>
+        </div>
+
+        <div class="pipeline-col">
+          <div class="pipeline-col-header">En Négociation <span class="pipeline-count">8</span></div>
+          <div class="pipeline-card">
+            <div class="pipeline-client">Serigne T.</div>
+            <div class="pipeline-model">BMW M5 Competition</div>
+            <div class="pipeline-price">65M FCFA</div>
+            <div class="pipeline-channel"><span class="badge badge-blue" style="font-size:8px">WhatsApp</span></div>
+          </div>
+          <div class="pipeline-card">
+            <div class="pipeline-client">Ndéye K.</div>
+            <div class="pipeline-model">Range Rover Sport SVR</div>
+            <div class="pipeline-price">105M FCFA</div>
+            <div class="pipeline-channel"><span class="badge badge-orange" style="font-size:8px">Facebook</span></div>
+          </div>
+          <div class="pipeline-card">
+            <div class="pipeline-client">Pape G.</div>
+            <div class="pipeline-model">Lamborghini Huracán</div>
+            <div class="pipeline-price">128M FCFA</div>
+            <div class="pipeline-channel"><span class="badge badge-gold" style="font-size:8px">Instagram</span></div>
+          </div>
+        </div>
+
+        <div class="pipeline-col">
+          <div class="pipeline-col-header">Commande Signée <span class="pipeline-count">5</span></div>
+          <div class="pipeline-card">
+            <div class="pipeline-client">Babacar D.</div>
+            <div class="pipeline-model">Rolls-Royce Ghost</div>
+            <div class="pipeline-price">290M FCFA</div>
+            <div class="pipeline-channel"><span class="badge badge-green" style="font-size:8px">VVIP Privé</span></div>
+          </div>
+          <div class="pipeline-card">
+            <div class="pipeline-client">Coumba S.</div>
+            <div class="pipeline-model">Mercedes S580</div>
+            <div class="pipeline-price">92M FCFA</div>
+            <div class="pipeline-channel"><span class="badge badge-blue" style="font-size:8px">Référence</span></div>
+          </div>
+        </div>
+
+        <div class="pipeline-col">
+          <div class="pipeline-col-header">Livré <span class="pipeline-count">17</span></div>
+          <div class="pipeline-card">
+            <div class="pipeline-client">Mouhamed N.</div>
+            <div class="pipeline-model">BMW X7 M60i</div>
+            <div class="pipeline-price">72M FCFA</div>
+            <div class="pipeline-channel"><span class="badge badge-green" style="font-size:8px">✓ Livré</span></div>
+          </div>
+          <div class="pipeline-card">
+            <div class="pipeline-client">Yacine Ba</div>
+            <div class="pipeline-model">Toyota Land Cruiser 300</div>
+            <div class="pipeline-price">55M FCFA</div>
+            <div class="pipeline-channel"><span class="badge badge-green" style="font-size:8px">✓ Livré</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Table clients -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title-main">Derniers Contacts</div>
+      <span class="badge badge-dim">40 total</span>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="data-table" id="leads-table">
+        <thead>
+          <tr>
+            <th>ID</th><th>Client</th><th>Canal</th><th>Profil</th>
+            <th>Intérêt</th><th>Budget</th><th>Statut</th><th>Conseiller</th>
+          </tr>
+        </thead>
+        <tbody id="leads-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer-bar" style="margin-top:32px">
+    <div class="footer-brand">EML AUTOMOBILE</div>
+    <div class="footer-powered">
+      Propulsé par
+      <span class="pw-sep">·</span>
+      <span class="pw-nox">NOX</span>
+      <span class="pw-sep">×</span>
+      <span class="pw-n8n">n8n</span>
+      <span class="pw-sep">×</span>
+      <span class="pw-sb">Supabase</span>
+    </div>
+    <div class="footer-note">Confidentiel · Usage interne · Mai 2026</div>
+  </div>
+
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     SECTION 4 — COMMANDES
+══════════════════════════════════════════════════════════════════════════ -->
+<section class="section" id="sec-commandes">
+
+  <div class="page-header">
+    <div>
+      <div class="page-title">Suivi <span>Commandes</span></div>
+      <div class="page-subtitle">25 commandes · Importations USA / Dubaï / Europe</div>
+    </div>
+    <div class="period-badge">25 commandes</div>
+  </div>
+
+  <div class="grid-4 mb-28">
+    <div class="kpi-card" data-kpi="importation">
+      <div class="kpi-icon gold">📦</div>
+      <div class="kpi-label">En Importation</div>
+      <div class="kpi-value" data-count="5">0</div>
+      <span class="kpi-badge neutral">USA / Dubaï / Europe</span>
+    </div>
+    <div class="kpi-card" data-kpi="dedouanement">
+      <div class="kpi-icon orange">⚙️</div>
+      <div class="kpi-label">En Dédouanement</div>
+      <div class="kpi-value" data-count="3">0</div>
+      <span class="kpi-badge kpi-badge-orange">Port de Dakar</span>
+    </div>
+    <div class="kpi-card" data-kpi="pret">
+      <div class="kpi-icon green">✅</div>
+      <div class="kpi-label">Prêts à Livrer</div>
+      <div class="kpi-value" data-count="3">0</div>
+      <span class="kpi-badge up">RDV livraison à planifier</span>
+    </div>
+    <div class="kpi-card" data-kpi="livre">
+      <div class="kpi-icon gold">🏆</div>
+      <div class="kpi-label">Total Livrés</div>
+      <div class="kpi-value gold" data-count="17">0</div>
+      <span class="kpi-badge up">↑ +6 vs N-1</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title-main">Détail des Commandes</div>
+      <span class="badge badge-gold">25 commandes</span>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>N° CMD</th><th>Client</th><th>Véhicule</th>
+            <th>Prix (FCFA)</th><th>Mode</th><th>Origine</th>
+            <th>Statut</th><th>Livraison prévue</th>
+          </tr>
+        </thead>
+        <tbody id="cmd-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer-bar" style="margin-top:32px">
+    <div class="footer-brand">EML AUTOMOBILE</div>
+    <div class="footer-powered">
+      Propulsé par
+      <span class="pw-sep">·</span>
+      <span class="pw-nox">NOX</span>
+      <span class="pw-sep">×</span>
+      <span class="pw-n8n">n8n</span>
+      <span class="pw-sep">×</span>
+      <span class="pw-sb">Supabase</span>
+    </div>
+    <div class="footer-note">Confidentiel · Usage interne · Mai 2026</div>
+  </div>
+
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     SECTION 5 — ANALYTICS
+══════════════════════════════════════════════════════════════════════════ -->
+<section class="section" id="sec-analytics">
+
+  <div class="page-header">
+    <div>
+      <div class="page-title">Analytics <span>Avancés</span></div>
+      <div class="page-subtitle">Performance commerciale & insights</div>
+    </div>
+    <div class="period-badge">Janv–Mai 2026</div>
+  </div>
+
+  <div class="grid-2 mb-28">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title-main">Ventes par Marque</div>
+        <span class="badge badge-gold">Unités vendues</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-container" style="height:260px">
+          <canvas id="chart-brands"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title-main">Origine Importation</div>
+        <span class="badge badge-blue">Répartition stock</span>
+      </div>
+      <div class="card-body">
+        <div class="chart-container" style="height:260px">
+          <canvas id="chart-origins"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3 mb-28">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title-main">Taux de conversion</div>
+      </div>
+      <div class="card-body">
+        <div class="stat-row">
+          <div class="stat-row-icon" style="background:var(--blue-dim)">◎</div>
+          <div class="stat-row-info">
+            <div class="stat-row-name">Lead → Qualifié</div>
+            <div class="stat-row-sub">Premier filtre commercial</div>
+          </div>
+          <div class="stat-row-val">68%</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-row-icon" style="background:var(--gold-glow)">📅</div>
+          <div class="stat-row-info">
+            <div class="stat-row-name">Qualifié → RDV</div>
+            <div class="stat-row-sub">Engagement showroom</div>
+          </div>
+          <div class="stat-row-val">54%</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-row-icon" style="background:var(--green-dim)">✅</div>
+          <div class="stat-row-info">
+            <div class="stat-row-name">RDV → Commande</div>
+            <div class="stat-row-sub">Taux de closing</div>
+          </div>
+          <div class="stat-row-val">42%</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-row-icon" style="background:var(--orange-dim)">🏁</div>
+          <div class="stat-row-info">
+            <div class="stat-row-name">Global Lead → Vente</div>
+            <div class="stat-row-sub">Entonnoir complet</div>
+          </div>
+          <div class="stat-row-val">16%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title-main">Délai moyen</div>
+      </div>
+      <div class="card-body">
+        <div class="stat-row">
+          <div class="stat-row-icon" style="background:var(--blue-dim)">⏱</div>
+          <div class="stat-row-info">
+            <div class="stat-row-name">1er contact → RDV</div>
+          </div>
+          <div class="stat-row-val">2.4j</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-row-icon" style="background:var(--gold-glow)">⏱</div>
+          <div class="stat-row-info">
+            <div class="stat-row-name">RDV → Commande</div>
+          </div>
+          <div class="stat-row-val">8.1j</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-row-icon" style="background:var(--orange-dim)">🚢</div>
+          <div class="stat-row-info">
+            <div class="stat-row-name">Commande → Import</div>
+          </div>
+          <div class="stat-row-val">35j</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-row-icon" style="background:var(--green-dim)">🚗</div>
+          <div class="stat-row-info">
+            <div class="stat-row-name">Import → Livraison</div>
+          </div>
+          <div class="stat-row-val">12j</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title-main">Top Conseillers</div>
+      </div>
+      <div class="card-body">
+        <div class="stat-row">
+          <div class="stat-row-icon" style="background:var(--gold-glow);font-size:13px">🥇</div>
+          <div class="stat-row-info">
+            <div class="stat-row-name">Aminata Diallo</div>
+            <div class="stat-row-sub">7 ventes · 3 en cours</div>
+          </div>
+          <div class="stat-row-val">585M</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-row-icon" style="background:rgba(192,192,192,.1);font-size:13px">🥈</div>
+          <div class="stat-row-info">
+            <div class="stat-row-name">Ibrahim Diop</div>
+            <div class="stat-row-sub">5 ventes · 2 en cours</div>
+          </div>
+          <div class="stat-row-val">412M</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-row-icon" style="background:rgba(205,127,50,.1);font-size:13px">🥉</div>
+          <div class="stat-row-info">
+            <div class="stat-row-name">Moussa Ndiaye</div>
+            <div class="stat-row-sub">4 ventes · 1 en cours</div>
+          </div>
+          <div class="stat-row-val">340M</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-row-icon" style="background:var(--blue-dim);font-size:13px">4️⃣</div>
+          <div class="stat-row-info">
+            <div class="stat-row-name">Fatou Sarr</div>
+            <div class="stat-row-sub">3 ventes · 1 en cours</div>
+          </div>
+          <div class="stat-row-val">228M</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-28">
+    <div class="card-header">
+      <div class="card-title-main">Panier moyen par profil client</div>
+    </div>
+    <div class="card-body">
+      <div class="chart-container" style="height:200px">
+        <canvas id="chart-profiles"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <div class="footer-brand">EML AUTOMOBILE</div>
+    <div class="footer-powered">
+      Propulsé par
+      <span class="pw-sep">·</span>
+      <span class="pw-nox">NOX</span>
+      <span class="pw-sep">×</span>
+      <span class="pw-n8n">n8n</span>
+      <span class="pw-sep">×</span>
+      <span class="pw-sb">Supabase</span>
+    </div>
+    <div class="footer-note">Confidentiel · Usage interne · Mai 2026</div>
+  </div>
+
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     SECTION 6 — IA LIVE
+══════════════════════════════════════════════════════════════════════════ -->
+<section class="section" id="sec-ia">
+
+  <div class="page-header">
+    <div>
+      <div class="page-title">🤖 IA <span>Live</span></div>
+      <div class="page-subtitle">Interactions commerciales temps réel · Powered by n8n & Claude AI</div>
+    </div>
+    <div class="period-badge" style="display:flex;align-items:center;gap:8px">
+      <div class="ia-live-dot"></div>
+      Monitoring Live
+    </div>
+  </div>
+
+  <!-- KPIs IA -->
+  <div class="ia-kpi-strip">
+    <div class="ia-kpi">
+      <div class="ia-kpi-label">Total Interactions</div>
+      <div class="ia-kpi-value" id="ia-kpi-total">—</div>
+      <div class="ia-kpi-sub">Depuis l'activation IA</div>
+      <div class="ia-kpi-bg">🤖</div>
+    </div>
+    <div class="ia-kpi">
+      <div class="ia-kpi-label">Leads Cette Semaine</div>
+      <div class="ia-kpi-value" id="ia-kpi-week" style="color:var(--gold)">—</div>
+      <div class="ia-kpi-sub">Générés via IA</div>
+      <div class="ia-kpi-bg">📈</div>
+    </div>
+    <div class="ia-kpi">
+      <div class="ia-kpi-label">Leads Aujourd'hui</div>
+      <div class="ia-kpi-value" id="ia-kpi-today" style="color:var(--green)">—</div>
+      <div class="ia-kpi-sub">Dernières 24h</div>
+      <div class="ia-kpi-bg">⚡</div>
+    </div>
+  </div>
+
+  <div class="ia-live-grid">
+    <!-- Timeline interactions -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Flux temps réel</div>
+          <div class="card-title-main">Dernières Interactions IA</div>
+        </div>
+        <div class="ia-live-badge"><div class="ia-live-dot"></div> LIVE</div>
+      </div>
+      <div class="card-body" id="ia-interactions-body">
+        <div style="text-align:center;padding:32px;color:var(--text-muted);font-size:12px">Chargement des interactions...</div>
+      </div>
+    </div>
+
+    <!-- Tickets SAV -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Service Après Vente</div>
+          <div class="card-title-main">Tickets SAV</div>
+        </div>
+        <span class="badge badge-orange" id="sav-count-badge">0 tickets</span>
+      </div>
+      <div class="card-body" id="ia-sav-body">
+        <div style="text-align:center;padding:32px;color:var(--text-muted);font-size:12px">Chargement des tickets...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-bar" style="margin-top:32px">
+    <div class="footer-brand">EML AUTOMOBILE · IA</div>
+    <div class="footer-powered">
+      Propulsé par
+      <span class="pw-sep">·</span>
+      <span class="pw-nox">NOX</span>
+      <span class="pw-sep">×</span>
+      <span class="pw-n8n">n8n</span>
+      <span class="pw-sep">×</span>
+      <span class="pw-sb">Supabase</span>
+    </div>
+    <div class="footer-note">Monitoring IA · Mai 2026</div>
+  </div>
+
+</section>
+
+</main>
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════
+// SUPABASE CONFIG — remplacer les deux valeurs ci-dessous
+// ══════════════════════════════════════════════════════════════════════════
+const SUPABASE_URL  = 'https://ryjyrxdjoyhphvhsluee.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5anlyeGRqb3locGh2aHNsdWVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxNjU4NjEsImV4cCI6MjA5Mzc0MTg2MX0._dTg8gEORRorKndb0EExwsS9KooUmQt544ksq-J_vv8';
+
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+
+// ── Indicateur de connexion ───────────────────────────────────────────────
+function setDbStatus(ok, msg) {
+  const dot   = document.getElementById('db-dot');
+  const label = document.getElementById('db-label');
+  dot.style.background   = ok ? 'var(--green)' : 'var(--red)';
+  dot.style.boxShadow    = ok ? '0 0 8px var(--green)' : '0 0 8px var(--red)';
+  label.textContent      = msg;
+}
+
+// ── NAVIGATION ────────────────────────────────────────────────────────────
+const allSections = document.querySelectorAll('.section');
+const allNavItems = document.querySelectorAll('.nav-item');
+
+function showSection(id, el) {
+  allSections.forEach(s => s.classList.remove('active'));
+  allNavItems.forEach(n => n.classList.remove('active'));
+  document.getElementById('sec-' + id).classList.add('active');
+  if (el && el.classList) el.classList.add('active');
+  if (id === 'overview')    { animateCounters(); fetchOverviewKPIs(); }
+  if (id === 'catalogue')   { fetchCatalogue(); }
+  if (id === 'leads')       { fetchLeads(); }
+  if (id === 'commandes')   { animateCounters(); fetchCommandes(); }
+  if (id === 'analytics')   { initAnalyticsCharts(); animateCounters(); }
+  if (id === 'ia')          { fetchInteractionsIA(); }
+}
+
+function syncBottomNav(el) {
+  document.querySelectorAll('.bottom-nav-item').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ── LIVE DATE ─────────────────────────────────────────────────────────────
+function updateDate() {
+  const now = new Date();
+  const opts = { weekday:'long', year:'numeric', month:'long', day:'numeric' };
+  document.getElementById('live-date').textContent = now.toLocaleDateString('fr-FR', opts);
+}
+updateDate();
+setInterval(updateDate, 60000);
+
+// ── COUNTER ANIMATION ─────────────────────────────────────────────────────
+function animateCounters() {
+  document.querySelectorAll('[data-count]').forEach(el => {
+    const target = parseInt(el.dataset.count);
+    const isCA = el.classList.contains('gold') && target > 100;
+    const step = target / 60;
+    let start = 0;
+    function tick() {
+      start = Math.min(start + step, target);
+      el.textContent = isCA ? Math.floor(start).toLocaleString('fr-FR') : Math.floor(start);
+      if (start < target) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  });
+}
+
+// ── PROGRESS BARS ─────────────────────────────────────────────────────────
+function animateProgress() {
+  requestAnimationFrame(() => {
+    document.querySelectorAll('.progress-fill[data-w]').forEach(bar => {
+      bar.style.transform = `scaleX(${bar.dataset.w / 100})`;
+    });
+  });
+}
+
+// ── CHART DEFAULTS ────────────────────────────────────────────────────────
+Chart.defaults.color = '#7A7065';
+Chart.defaults.font.family = 'Montserrat';
+Chart.defaults.plugins.legend.display = false;
+
+const gridLine = { color: 'rgba(255,255,255,0.04)', borderDash: [4,4] };
+
+// ── REVENUE CHART ─────────────────────────────────────────────────────────
+const ctxRev = document.getElementById('chart-revenue').getContext('2d');
+const revGrad = ctxRev.createLinearGradient(0, 0, 0, 220);
+revGrad.addColorStop(0, 'rgba(201,168,76,0.25)');
+revGrad.addColorStop(1, 'rgba(201,168,76,0)');
+
+new Chart(ctxRev, {
+  type: 'line',
+  data: {
+    labels: ['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc','Jan','Fév','Mar','Avr','Mai'],
+    datasets: [{
+      data: [120,185,210,165,240,310,280,195,350,420,380,290,310,445,390,480,302],
+      borderColor: '#C9A84C',
+      borderWidth: 2,
+      backgroundColor: revGrad,
+      fill: true,
+      tension: .45,
+      pointRadius: 3,
+      pointBackgroundColor: '#C9A84C',
+      pointBorderColor: '#0A0A0A',
+      pointBorderWidth: 2,
+      pointHoverRadius: 6,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { tooltip: {
+      backgroundColor: '#141414',
+      borderColor: 'rgba(201,168,76,0.3)',
+      borderWidth: 1,
+      titleColor: '#C9A84C',
+      bodyColor: '#E8E0CE',
+      padding: 12,
+      callbacks: { label: ctx => ` ${ctx.raw}M FCFA` }
+    }},
+    scales: {
+      x: { grid: gridLine, ticks: { font: { size: 9 } } },
+      y: {
+        grid: gridLine,
+        ticks: { font: { size: 9 }, callback: v => v + 'M' }
+      }
+    }
+  }
+});
+
+// ── CHANNELS DONUT ────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart-channels').getContext('2d'), {
+  type: 'doughnut',
+  data: {
+    labels: ['WhatsApp','Instagram','Facebook','TikTok','Téléphone','Référence'],
+    datasets: [{
+      data: [35,22,18,10,10,5],
+      backgroundColor: ['#25D366','#E1306C','#1877F2','#69C9D0','#2ECC71','#C9A84C'],
+      borderColor: '#141414',
+      borderWidth: 3,
+      hoverOffset: 12,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    cutout: '68%',
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#141414',
+        borderColor: 'rgba(201,168,76,0.3)',
+        borderWidth: 1,
+        titleColor: '#C9A84C',
+        bodyColor: '#E8E0CE',
+        padding: 12,
+        callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw}%` }
+      }
+    }
+  }
+});
+
+// ── STOCK PIE ────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart-stock').getContext('2d'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Neufs','Occasion','Sur commande'],
+    datasets: [{
+      data: [21,5,2],
+      backgroundColor: ['#2ECC71','#E67E22','#3498DB'],
+      borderColor: '#141414', borderWidth: 3, hoverOffset: 6,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, cutout: '65%',
+    plugins: {
+      legend: { display: true, position: 'bottom',
+        labels: { font: { size: 10 }, color: '#7A7065', padding: 12, boxWidth: 10 }
+      }
+    }
+  }
+});
+
+// ── ANALYTICS CHARTS (lazy) ───────────────────────────────────────────────
+let analyticsInited = false;
+function initAnalyticsCharts() {
+  if (analyticsInited) return;
+  analyticsInited = true;
+
+  // Brands bar
+  new Chart(document.getElementById('chart-brands').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: ['Rolls-Royce','Lamborghini','Range Rover','Mercedes','BMW','Cadillac','Lexus','Toyota'],
+      datasets: [{
+        label: 'Unités vendues',
+        data: [4,3,5,6,5,4,3,4],
+        backgroundColor: 'rgba(201,168,76,0.2)',
+        borderColor: '#C9A84C',
+        borderWidth: 1.5,
+        borderRadius: 4,
+        hoverBackgroundColor: 'rgba(201,168,76,0.45)',
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridLine, ticks: { font: { size: 9 } } },
+        y: { grid: gridLine, ticks: { font: { size: 9 }, stepSize: 1 }, beginAtZero: true }
+      }
+    }
+  });
+
+  // Origins
+  new Chart(document.getElementById('chart-origins').getContext('2d'), {
+    type: 'polarArea',
+    data: {
+      labels: ['USA','Dubaï','Europe','UK'],
+      datasets: [{
+        data: [11,9,5,3],
+        backgroundColor: ['rgba(201,168,76,.5)','rgba(52,152,219,.5)','rgba(46,204,113,.5)','rgba(155,89,182,.5)'],
+        borderColor: ['#C9A84C','#3498DB','#2ECC71','#9B59B6'],
+        borderWidth: 1.5,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: true, position: 'bottom',
+          labels: { font: { size: 10 }, color: '#7A7065', padding: 14, boxWidth: 10 }
+        }
+      },
+      scales: { r: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { display: false } } }
+    }
+  });
+
+  // Profiles horizontal bar
+  new Chart(document.getElementById('chart-profiles').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: ['VVIP','Chef d\'entreprise','Diplomate','Société/Flotte','Premier achat luxe','Client fidèle'],
+      datasets: [{
+        label: 'Panier moyen (M FCFA)',
+        data: [285,95,78,62,48,110],
+        backgroundColor: [
+          'rgba(201,168,76,0.7)','rgba(201,168,76,0.5)','rgba(52,152,219,0.5)',
+          'rgba(46,204,113,0.5)','rgba(230,126,34,0.5)','rgba(201,168,76,0.35)'
+        ],
+        borderColor: '#C9A84C',
+        borderWidth: 1,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: gridLine, ticks: { font:{size:9}, callback: v => v+'M' }, beginAtZero: true },
+        y: { grid: { display: false }, ticks: { font:{size:10} } }
+      }
+    }
+  });
+}
+
+// ── CATALOGUE DATA & RENDER ───────────────────────────────────────────────
+
+// SVG inline car silhouettes per body style
+const carSVGs = {
+  SUV: `<svg viewBox="0 0 260 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="bdy" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="VAR_TOP"/><stop offset="100%" stop-color="VAR_BOT"/></linearGradient>
+      <linearGradient id="gls" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#9ECFFF" stop-opacity=".9"/><stop offset="100%" stop-color="#3A7FBF" stop-opacity=".5"/></linearGradient>
+      <filter id="sh"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity=".7"/></filter>
+    </defs>
+    <!-- Shadow -->
+    <ellipse cx="130" cy="93" rx="100" ry="6" fill="#000" fill-opacity=".45"/>
+    <!-- Body -->
+    <path d="M18 72 L18 55 Q20 38 55 30 L80 20 Q100 14 130 13 Q160 13 178 20 L205 30 Q238 38 242 55 L242 72 Z" fill="url(#bdy)" filter="url(#sh)"/>
+    <!-- Roof -->
+    <path d="M72 30 Q90 14 130 13 Q168 13 186 30 Z" fill="VAR_ROOF" fill-opacity=".85"/>
+    <!-- Windshield -->
+    <path d="M78 29 L100 16 Q115 13 130 13 Q145 13 157 16 L180 29 Z" fill="url(#gls)" opacity=".85"/>
+    <!-- Rear window -->
+    <path d="M186 29 L192 37 L168 37 Z" fill="url(#gls)" opacity=".6"/>
+    <!-- Front window -->
+    <path d="M72 29 L66 37 L92 37 Z" fill="url(#gls)" opacity=".6"/>
+    <!-- Door lines -->
+    <line x1="127" y1="22" x2="127" y2="72" stroke="VAR_LINE" stroke-width="1" opacity=".3"/>
+    <line x1="164" y1="20" x2="164" y2="72" stroke="VAR_LINE" stroke-width=".8" opacity=".2"/>
+    <!-- Front detail -->
+    <rect x="18" y="55" width="16" height="10" rx="2" fill="VAR_LINE" opacity=".4"/>
+    <rect x="22" y="58" width="8" height="4" rx="1" fill="#FFF5A0" opacity=".8"/>
+    <!-- Rear detail -->
+    <rect x="226" y="55" width="16" height="10" rx="2" fill="VAR_LINE" opacity=".4"/>
+    <rect x="228" y="58" width="8" height="4" rx="1" fill="#FF6060" opacity=".8"/>
+    <!-- Wheels -->
+    <circle cx="65" cy="76" r="14" fill="#111" stroke="VAR_RIM" stroke-width="2.5"/>
+    <circle cx="65" cy="76" r="8" fill="#1a1a1a" stroke="VAR_RIM" stroke-width="1.5"/>
+    <circle cx="65" cy="76" r="3" fill="VAR_RIM"/>
+    <circle cx="192" cy="76" r="14" fill="#111" stroke="VAR_RIM" stroke-width="2.5"/>
+    <circle cx="192" cy="76" r="8" fill="#1a1a1a" stroke="VAR_RIM" stroke-width="1.5"/>
+    <circle cx="192" cy="76" r="3" fill="VAR_RIM"/>
+    <!-- Wheel arch highlights -->
+    <path d="M51 62 A14 14 0 0 1 79 62" stroke="VAR_TOP" stroke-width="1.5" fill="none" opacity=".4"/>
+    <path d="M178 62 A14 14 0 0 1 206 62" stroke="VAR_TOP" stroke-width="1.5" fill="none" opacity=".4"/>
+    <!-- Bottom skirt -->
+    <path d="M30 72 L230 72 L235 76 L25 76 Z" fill="VAR_BOT" opacity=".6"/>
+    <!-- Highlight streak -->
+    <path d="M90 18 Q130 14 165 18" stroke="rgba(255,255,255,.25)" stroke-width="1.5" fill="none"/>
+  </svg>`,
+
+  Berline: `<svg viewBox="0 0 260 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="bdy" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="VAR_TOP"/><stop offset="100%" stop-color="VAR_BOT"/></linearGradient>
+      <linearGradient id="gls" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#9ECFFF" stop-opacity=".9"/><stop offset="100%" stop-color="#3A7FBF" stop-opacity=".5"/></linearGradient>
+      <filter id="sh"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity=".7"/></filter>
+    </defs>
+    <ellipse cx="130" cy="92" rx="98" ry="5" fill="#000" fill-opacity=".4"/>
+    <!-- Body lower -->
+    <path d="M15 70 L15 58 Q17 44 45 40 L70 35 L70 68 Z" fill="url(#bdy)" filter="url(#sh)"/>
+    <path d="M70 35 L190 35 L190 68 Z" fill="url(#bdy)" filter="url(#sh)"/>
+    <path d="M190 35 L215 40 Q243 44 245 58 L245 70 Z" fill="url(#bdy)" filter="url(#sh)"/>
+    <rect x="15" y="68" width="230" height="8" rx="1" fill="url(#bdy)"/>
+    <!-- Roof arch (sedan) -->
+    <path d="M80 35 Q82 16 130 14 Q178 14 180 35 Z" fill="VAR_ROOF" opacity=".88"/>
+    <!-- Windshield -->
+    <path d="M82 35 L95 18 Q112 14 130 14 Q148 14 165 18 L178 35 Z" fill="url(#gls)" opacity=".82"/>
+    <!-- Rear window -->
+    <path d="M178 35 L186 44 L168 44 Z" fill="url(#gls)" opacity=".55"/>
+    <!-- Front window -->
+    <path d="M82 35 L74 44 L94 44 Z" fill="url(#gls)" opacity=".55"/>
+    <!-- Door line -->
+    <line x1="128" y1="22" x2="128" y2="70" stroke="VAR_LINE" stroke-width=".9" opacity=".25"/>
+    <line x1="165" y1="18" x2="165" y2="70" stroke="VAR_LINE" stroke-width=".7" opacity=".18"/>
+    <!-- Headlight -->
+    <path d="M15 55 L30 52 L30 62 L15 62 Z" fill="#FFF5A0" opacity=".7"/>
+    <path d="M245 55 L230 52 L230 62 L245 62 Z" fill="#FF6060" opacity=".7"/>
+    <!-- Wheels -->
+    <circle cx="62" cy="75" r="13" fill="#111" stroke="VAR_RIM" stroke-width="2.5"/>
+    <circle cx="62" cy="75" r="7" fill="#1a1a1a" stroke="VAR_RIM" stroke-width="1.5"/>
+    <circle cx="62" cy="75" r="2.5" fill="VAR_RIM"/>
+    <circle cx="196" cy="75" r="13" fill="#111" stroke="VAR_RIM" stroke-width="2.5"/>
+    <circle cx="196" cy="75" r="7" fill="#1a1a1a" stroke="VAR_RIM" stroke-width="1.5"/>
+    <circle cx="196" cy="75" r="2.5" fill="VAR_RIM"/>
+    <!-- Arch -->
+    <path d="M49 63 A13 13 0 0 1 75 63" stroke="VAR_TOP" stroke-width="1.5" fill="none" opacity=".35"/>
+    <path d="M183 63 A13 13 0 0 1 209 63" stroke="VAR_TOP" stroke-width="1.5" fill="none" opacity=".35"/>
+    <!-- Chrome sill -->
+    <path d="M32 70 L228 70" stroke="VAR_LINE" stroke-width="1.2" opacity=".35"/>
+    <!-- Highlight -->
+    <path d="M92 20 Q130 15 168 20" stroke="rgba(255,255,255,.22)" stroke-width="1.2" fill="none"/>
+  </svg>`,
+
+  Coupé: `<svg viewBox="0 0 260 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="bdy" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="VAR_TOP"/><stop offset="100%" stop-color="VAR_BOT"/></linearGradient>
+      <linearGradient id="gls" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#9ECFFF" stop-opacity=".9"/><stop offset="100%" stop-color="#3A7FBF" stop-opacity=".4"/></linearGradient>
+      <filter id="sh"><feDropShadow dx="0" dy="6" stdDeviation="9" flood-color="#000" flood-opacity=".75"/></filter>
+    </defs>
+    <ellipse cx="130" cy="91" rx="96" ry="5" fill="#000" fill-opacity=".45"/>
+    <!-- Low slung body -->
+    <path d="M12 68 L12 56 Q14 44 38 38 L65 30 Q90 18 130 17 Q165 17 188 25 L215 35 Q240 44 248 56 L248 68 Z" fill="url(#bdy)" filter="url(#sh)"/>
+    <!-- Fastback roof -->
+    <path d="M78 30 Q88 17 130 17 Q166 17 175 25 L195 35 L168 35 Q152 22 130 21 Q108 21 92 35 Z" fill="VAR_ROOF" opacity=".9"/>
+    <!-- Windshield large -->
+    <path d="M80 30 Q90 17 130 17 Q168 17 178 29 L168 35 Q150 22 130 21 Q110 21 92 35 Z" fill="url(#gls)" opacity=".8"/>
+    <!-- Rear fastback glass -->
+    <path d="M168 35 L195 35 L200 45 L165 45 Z" fill="url(#gls)" opacity=".5"/>
+    <!-- Door line -->
+    <line x1="140" y1="22" x2="140" y2="68" stroke="VAR_LINE" stroke-width=".9" opacity=".2"/>
+    <!-- Splitter front -->
+    <path d="M12 65 L35 62 L35 68 L12 68 Z" fill="VAR_BOT" opacity=".7"/>
+    <!-- Diffuser rear -->
+    <path d="M248 65 L225 62 L225 68 L248 68 Z" fill="VAR_BOT" opacity=".7"/>
+    <!-- Headlight DRL -->
+    <path d="M12 52 L30 50 L30 57 L12 57 Z" fill="#FFF5A0" opacity=".75"/>
+    <path d="M248 52 L230 50 L230 57 L248 57 Z" fill="#FF6060" opacity=".75"/>
+    <!-- Wheels (wider) -->
+    <circle cx="63" cy="73" r="15" fill="#0a0a0a" stroke="VAR_RIM" stroke-width="3"/>
+    <circle cx="63" cy="73" r="9" fill="#161616" stroke="VAR_RIM" stroke-width="2"/>
+    <circle cx="63" cy="73" r="3.5" fill="VAR_RIM"/>
+    <circle cx="196" cy="73" r="15" fill="#0a0a0a" stroke="VAR_RIM" stroke-width="3"/>
+    <circle cx="196" cy="73" r="9" fill="#161616" stroke="VAR_RIM" stroke-width="2"/>
+    <circle cx="196" cy="73" r="3.5" fill="VAR_RIM"/>
+    <!-- Arch -->
+    <path d="M48 60 A15 15 0 0 1 78 60" stroke="VAR_TOP" stroke-width="1.5" fill="none" opacity=".4"/>
+    <path d="M181 60 A15 15 0 0 1 211 60" stroke="VAR_TOP" stroke-width="1.5" fill="none" opacity=".4"/>
+    <!-- Side vent -->
+    <path d="M155 42 L162 42 L160 52 L153 52 Z" fill="VAR_LINE" opacity=".25"/>
+    <!-- Highlight streak long -->
+    <path d="M80 24 Q130 18 175 26" stroke="rgba(255,255,255,.28)" stroke-width="1.5" fill="none"/>
+  </svg>`,
+
+  'Pick-up': `<svg viewBox="0 0 280 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="bdy" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="VAR_TOP"/><stop offset="100%" stop-color="VAR_BOT"/></linearGradient>
+      <linearGradient id="gls" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#9ECFFF" stop-opacity=".9"/><stop offset="100%" stop-color="#3A7FBF" stop-opacity=".5"/></linearGradient>
+      <filter id="sh"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity=".7"/></filter>
+    </defs>
+    <ellipse cx="140" cy="93" rx="108" ry="6" fill="#000" fill-opacity=".4"/>
+    <!-- Cab -->
+    <path d="M20 72 L20 50 Q22 36 55 28 L82 20 Q100 15 125 15 Q148 15 155 18 L165 28 L165 72 Z" fill="url(#bdy)" filter="url(#sh)"/>
+    <!-- Bed -->
+    <path d="M165 28 L165 72 L258 72 L258 40 Q256 30 240 28 Z" fill="url(#bdy)" filter="url(#sh)" opacity=".85"/>
+    <!-- Bed inner (dark) -->
+    <path d="M168 30 L168 68 L252 68 L252 42 Q250 32 238 30 Z" fill="#0d0d0d" opacity=".7"/>
+    <!-- Windshield -->
+    <path d="M75 28 L90 16 Q107 13 125 13 Q143 13 152 18 L163 28 Z" fill="url(#gls)" opacity=".8"/>
+    <!-- Rear window (cab) -->
+    <path d="M163 28 L165 40 L148 40 Z" fill="url(#gls)" opacity=".5"/>
+    <!-- Tailgate line -->
+    <line x1="258" y1="40" x2="258" y2="72" stroke="VAR_RIM" stroke-width="1.5" opacity=".5"/>
+    <!-- Headlight -->
+    <path d="M20 52 L34 50 L34 60 L20 60 Z" fill="#FFF5A0" opacity=".75"/>
+    <path d="M258 52 L244 52 L244 60 L258 60 Z" fill="#FF6060" opacity=".75"/>
+    <!-- Step bar -->
+    <path d="M32 72 L158 72 L160 76 L30 76 Z" fill="VAR_BOT" opacity=".5"/>
+    <!-- Wheels -->
+    <circle cx="68" cy="76" r="15" fill="#111" stroke="VAR_RIM" stroke-width="2.5"/>
+    <circle cx="68" cy="76" r="8.5" fill="#1a1a1a" stroke="VAR_RIM" stroke-width="1.5"/>
+    <circle cx="68" cy="76" r="3" fill="VAR_RIM"/>
+    <circle cx="206" cy="76" r="15" fill="#111" stroke="VAR_RIM" stroke-width="2.5"/>
+    <circle cx="206" cy="76" r="8.5" fill="#1a1a1a" stroke="VAR_RIM" stroke-width="1.5"/>
+    <circle cx="206" cy="76" r="3" fill="VAR_RIM"/>
+    <!-- Arch -->
+    <path d="M53 64 A15 15 0 0 1 83 64" stroke="VAR_TOP" stroke-width="1.5" fill="none" opacity=".35"/>
+    <path d="M191 64 A15 15 0 0 1 221 64" stroke="VAR_TOP" stroke-width="1.5" fill="none" opacity=".35"/>
+    <!-- Highlight -->
+    <path d="M88 19 Q120 13 155 20" stroke="rgba(255,255,255,.22)" stroke-width="1.2" fill="none"/>
+  </svg>`
+};
+
+// Brand visual configs: bg gradient colors, rim, accent, color dot
+const brandVisuals = {
+  'Rolls-Royce':  { bg:['#1a1410','#0d0b08'], accent:'#C9A84C', rim:'#D4AF60', rimLight:'#F0D98A' },
+  'Lamborghini':  { bg:['#1a1200','#0d0900'], accent:'#F5C400', rim:'#FFD700', rimLight:'#FFEF80' },
+  'Cadillac':     { bg:['#0a0f1a','#060a12'], accent:'#4A90D9', rim:'#A8C8F0', rimLight:'#C8DEFF' },
+  'BMW':          { bg:['#0a0c1a','#060810'], accent:'#3A5FD9', rim:'#8EB0F0', rimLight:'#B8D0FF' },
+  'Mercedes-Benz':{ bg:['#111111','#080808'], accent:'#C0C0C0', rim:'#D8D8D8', rimLight:'#F0F0F0' },
+  'Range Rover':  { bg:['#0a1208','#060d05'], accent:'#5DB85A', rim:'#8FD88C', rimLight:'#B8F0B5' },
+  'Lexus':        { bg:['#0a0a0f','#050508'], accent:'#7B68EE', rim:'#A090FF', rimLight:'#C0B8FF' },
+  'Toyota':       { bg:['#100c08','#080604'], accent:'#D4502A', rim:'#E88060', rimLight:'#FFB090' },
+};
+
+// Color name → hex
+const colorHex = {
+  'Noir Diamant':'#1a1a1a','Noir Obsidian':'#111111','Noir de Nuit':'#0d0d18',
+  'Blanc Artic':'#e8edf2','Blanc Cristal':'#f0f4f8','Blanc Nacré':'#e8e4dc','Blanc Polaire':'#eef2f6','Blanc Fuji':'#e4e8ec',
+  'Argent Satin':'#b8bcc0','Argent Sonic':'#a8adb5','Sophistogray':'#707880',
+  'Bleu Abyssal':'#0d2040','Bleu Saphir':'#0a1e55','Bleu Byron':'#102848','Bleu Velvet':'#1a0d40',
+  'Rouge Mars':'#8B0000','Rouge Velvet':'#5a0010',
+  'Jaune Giallo':'#E8C000','Vert Mantis':'#4a7a30','Vert AMG Nuit':'#1a3520','Vert Pangea':'#2a4a20','Vert Cavalry':'#3a5028',
+  'Doré Satin':'#9a7a30','Brun Terracotta':'#6a3a20','Bordeaux Supersonic':'#4a0a20',
+  'default':'#3a3a3a'
+};
+
+function getColorHex(name) { return colorHex[name] || colorHex.default; }
+
+function buildSVG(type, brand, colorName) {
+  const vis = brandVisuals[brand] || brandVisuals['Toyota'];
+  const col = getColorHex(colorName);
+  // derive lighter/darker shades from base color
+  const template = carSVGs[type] || carSVGs['SUV'];
+  return template
+    .replace(/VAR_TOP/g, col)
+    .replace(/VAR_BOT/g, vis.bg[0])
+    .replace(/VAR_ROOF/g, col)
+    .replace(/VAR_LINE/g, vis.rimLight)
+    .replace(/VAR_RIM/g, vis.rim);
+}
+
+const vehicles = [
+  { brand:'Rolls-Royce',   model:'Cullinan Black Badge', year:2024, type:'SUV',     origin:'Dubaï',  status:'Neuf',     priceNum:250, color:'Noir Diamant',   power:'592 ch',  motor:'V12 Biturbo', km:'0 km' },
+  { brand:'Rolls-Royce',   model:'Ghost Extended',       year:2023, type:'Berline', origin:'Dubaï',  status:'Neuf',     priceNum:290, color:'Blanc Artic',    power:'563 ch',  motor:'V12 Biturbo', km:'0 km' },
+  { brand:'Rolls-Royce',   model:'Phantom Series II',    year:2024, type:'Berline', origin:'Europe', status:'Commande', priceNum:420, color:'Argent Satin',   power:'563 ch',  motor:'V12 Biturbo', km:'0 km' },
+  { brand:'Rolls-Royce',   model:'Spectre',              year:2024, type:'Coupé',   origin:'Europe', status:'Neuf',     priceNum:360, color:'Bleu Abyssal',   power:'584 ch',  motor:'Électrique',  km:'0 km' },
+  { brand:'Lamborghini',   model:'Urus S',               year:2024, type:'SUV',     origin:'Dubaï',  status:'Neuf',     priceNum:165, color:'Jaune Giallo',   power:'666 ch',  motor:'V8 Biturbo',  km:'0 km' },
+  { brand:'Lamborghini',   model:'Huracán Tecnica',      year:2023, type:'Coupé',   origin:'Europe', status:'Occasion', priceNum:128, color:'Vert Mantis',    power:'640 ch',  motor:'V10 Nat.',    km:'4 200 km' },
+  { brand:'Lamborghini',   model:'Revuelto',             year:2024, type:'Coupé',   origin:'Europe', status:'Commande', priceNum:500, color:'Rouge Mars',     power:'1015 ch', motor:'V12 Hybride', km:'0 km' },
+  { brand:'Cadillac',      model:'Escalade ESV Platinum',year:2024, type:'SUV',     origin:'USA',    status:'Neuf',     priceNum:85,  color:'Noir de Nuit',   power:'420 ch',  motor:'V8 6.2L',     km:'0 km' },
+  { brand:'Cadillac',      model:'Escalade IQ',          year:2025, type:'SUV',     origin:'USA',    status:'Neuf',     priceNum:98,  color:'Blanc Cristal',  power:'680 ch',  motor:'Électrique',  km:'0 km' },
+  { brand:'BMW',           model:'X7 M60i',              year:2024, type:'SUV',     origin:'USA',    status:'Neuf',     priceNum:72,  color:'Sophistogray',   power:'530 ch',  motor:'V8 Biturbo',  km:'0 km' },
+  { brand:'BMW',           model:'M5 Competition',       year:2024, type:'Berline', origin:'Europe', status:'Neuf',     priceNum:65,  color:'Bleu Saphir',    power:'625 ch',  motor:'V8 Biturbo',  km:'0 km' },
+  { brand:'BMW',           model:'XM Label Red',         year:2024, type:'SUV',     origin:'USA',    status:'Neuf',     priceNum:145, color:'Rouge Velvet',   power:'748 ch',  motor:'V8 Hybride',  km:'0 km' },
+  { brand:'Mercedes-Benz', model:'S 580 4Matic',         year:2024, type:'Berline', origin:'Europe', status:'Neuf',     priceNum:92,  color:'Noir Obsidian',  power:'503 ch',  motor:'V8 Biturbo',  km:'0 km' },
+  { brand:'Mercedes-Benz', model:'GLS 600 Maybach',      year:2024, type:'SUV',     origin:'Dubaï',  status:'Neuf',     priceNum:135, color:'Blanc Polaire',  power:'550 ch',  motor:'V8 Biturbo',  km:'0 km' },
+  { brand:'Mercedes-Benz', model:'AMG G 63',             year:2024, type:'SUV',     origin:'Dubaï',  status:'Neuf',     priceNum:110, color:'Vert AMG Nuit',  power:'585 ch',  motor:'V8 Biturbo',  km:'0 km' },
+  { brand:'Range Rover',   model:'Autobiography LWB',    year:2024, type:'SUV',     origin:'Dubaï',  status:'Neuf',     priceNum:125, color:'Doré Satin',     power:'530 ch',  motor:'V8 530ch',    km:'0 km' },
+  { brand:'Range Rover',   model:'Sport SVR Carbon',     year:2024, type:'SUV',     origin:'UK',     status:'Neuf',     priceNum:105, color:'Bleu Byron',     power:'575 ch',  motor:'V8 S/C',      km:'0 km' },
+  { brand:'Range Rover',   model:'Defender 130',         year:2024, type:'SUV',     origin:'UK',     status:'Neuf',     priceNum:68,  color:'Vert Pangea',    power:'300 ch',  motor:'D300 Diesel', km:'0 km' },
+  { brand:'Lexus',         model:'LX 600 F Sport',       year:2024, type:'SUV',     origin:'USA',    status:'Neuf',     priceNum:78,  color:'Noir Obsidian',  power:'409 ch',  motor:'V6 Biturbo',  km:'0 km' },
+  { brand:'Lexus',         model:'LS 500h AWD',          year:2024, type:'Berline', origin:'USA',    status:'Neuf',     priceNum:62,  color:'Argent Sonic',   power:'354 ch',  motor:'Hybride V6',  km:'0 km' },
+  { brand:'Toyota',        model:'Land Cruiser 300 GR',  year:2024, type:'SUV',     origin:'Dubaï',  status:'Neuf',     priceNum:55,  color:'Blanc Nacré',    power:'309 ch',  motor:'V6 Diesel',   km:'0 km' },
+  { brand:'Toyota',        model:'Sequoia TRD Pro',      year:2024, type:'SUV',     origin:'USA',    status:'Neuf',     priceNum:48,  color:'Vert Cavalry',   power:'437 ch',  motor:'V6 Hybride',  km:'0 km' },
+];
+
+const statusBadge = {
+  'Neuf':     '<span class="badge badge-green">Neuf</span>',
+  'Occasion': '<span class="badge badge-orange">Occasion</span>',
+  'Commande': '<span class="badge badge-blue">Sur commande</span>',
+};
+
+function renderCatalogue(list) {
+  const grid = document.getElementById('vehicle-grid');
+  const vis = (v) => brandVisuals[v.brand] || brandVisuals['Toyota'];
+  grid.innerHTML = list.map(v => {
+    const bv = vis(v);
+    const accentBar = `linear-gradient(90deg, transparent, ${bv.accent}, transparent)`;
+    const bgGrad = `linear-gradient(160deg, ${bv.bg[0]} 0%, ${bv.bg[1]} 100%)`;
+    const glowColor = bv.accent;
+    const svg = buildSVG(v.type, v.brand, v.color);
+    const colorDot = getColorHex(v.color);
+    return `
+    <div class="vehicle-card">
+      <!-- Image area -->
+      <div class="vehicle-img-area">
+        <div class="vehicle-img-bg" style="background:${bgGrad}"></div>
+        <!-- glow under car -->
+        <div class="vehicle-car-glow" style="background:radial-gradient(ellipse at 50% 100%, ${glowColor}22 0%, transparent 70%)"></div>
+        <!-- SVG car -->
+        <div class="vehicle-img-svg">${svg}</div>
+        <!-- color chip -->
+        <div class="vehicle-color-strip">
+          <div class="vc-color-dot" style="background:${colorDot};box-shadow:0 0 6px ${colorDot}88"></div>
+          <span class="vc-color-name">${v.color}</span>
+        </div>
+        <!-- hover overlay -->
+        <div class="vehicle-overlay">
+          <div class="vo-title">${v.brand} ${v.model}</div>
+          <div class="vo-specs">
+            <div class="vo-spec"><span class="vo-spec-label">Puissance</span><span class="vo-spec-val">${v.power}</span></div>
+            <div class="vo-spec"><span class="vo-spec-label">Moteur</span><span class="vo-spec-val">${v.motor}</span></div>
+            <div class="vo-spec"><span class="vo-spec-label">Origine</span><span class="vo-spec-val">${v.origin}</span></div>
+            <div class="vo-spec"><span class="vo-spec-label">Kilométrage</span><span class="vo-spec-val">${v.km}</span></div>
+          </div>
+          <div class="vo-cta">Demander info</div>
+        </div>
+      </div>
+      <!-- Accent line -->
+      <div class="vehicle-accent-bar" style="background:${accentBar};opacity:.5"></div>
+      <!-- Body -->
+      <div class="vehicle-card-body">
+        <div class="vehicle-card-brand" style="color:${bv.accent}">${v.brand}</div>
+        <div class="vehicle-card-model">${v.model}</div>
+        <div class="vehicle-card-meta">
+          <div class="vehicle-card-price" style="color:${bv.accent}">${v.priceNum}M FCFA</div>
+          <div class="vehicle-card-origin">${v.year}</div>
+        </div>
+      </div>
+      <!-- Specs bar -->
+      <div class="vehicle-specs-bar">
+        <div class="vehicle-spec-item">
+          <span class="vsi-label">Puissance</span>
+          <span class="vsi-val">${v.power}</span>
+        </div>
+        <div class="vehicle-spec-item">
+          <span class="vsi-label">Moteur</span>
+          <span class="vsi-val">${v.motor}</span>
+        </div>
+        <div class="vehicle-spec-item">
+          <span class="vsi-label">Origine</span>
+          <span class="vsi-val">${v.origin}</span>
+        </div>
+      </div>
+      <!-- Footer -->
+      <div class="vehicle-card-footer">
+        ${statusBadge[v.status] || ''}
+        <span class="badge badge-dim" style="font-size:9px">${v.type}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+let currentFilter = 'all';
+const catSearchInput = document.getElementById('cat-search');
+
+function filterBrand(brand) {
+  currentFilter = brand;
+  applyFilter(catSearchInput.value.toLowerCase(), brand);
+}
+
+function filterCatalogue() {
+  applyFilter(catSearchInput.value.toLowerCase(), currentFilter);
+}
+
+function applyFilter(q, brand) {
+  let list = vehicles;
+  if (brand !== 'all') list = list.filter(v => v.brand.includes(brand));
+  if (q) list = list.filter(v =>
+    v.brand.toLowerCase().includes(q) || v.model.toLowerCase().includes(q)
+  );
+  renderCatalogue(list);
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// BADGES
+// ══════════════════════════════════════════════════════════════════════════
+const statutLeadBadge = {
+  'Nouveau':          'badge-blue',
+  'Qualifié':         'badge-gold',
+  'RDV planifié':     'badge-green',
+  'En négociation':   'badge-orange',
+  'Commande signée':  'badge-green',
+  'Livré':            'badge-green',
+  'Perdu':            'badge-red',
+  'En veille':        'badge-dim',
+};
+
+const statutCmdBadge = {
+  'Acompte reçu':    'badge-blue',
+  'En importation':  'badge-gold',
+  'En dédouanement': 'badge-orange',
+  'En préparation':  'badge-blue',
+  'Prêt à livrer':   'badge-green',
+  'Livré':           'badge-green',
+  'Annulé':          'badge-red',
+};
+
+const canalBadge = {
+  'Telegram':   'badge-blue',
+  'WhatsApp':   'badge-green',
+  'Instagram':  'badge-gold',
+  'Facebook':   'badge-orange',
+  'TikTok':     'badge-dim',
+  'Téléphone':  'badge-blue',
+  'Référence':  'badge-gold',
+};
+
+// ── Skeleton loader ───────────────────────────────────────────────────────
+function skeletonRows(n, cols) {
+  return Array.from({length: n}, () => `<tr>${Array.from({length: cols}, () =>
+    `<td><div style="height:12px;border-radius:4px;background:rgba(255,255,255,0.05);animation:shimmer 1.4s linear infinite;background-size:200% auto;background-image:linear-gradient(90deg,rgba(255,255,255,0.04) 25%,rgba(255,255,255,0.09) 50%,rgba(255,255,255,0.04) 75%)"></div></td>`
+  ).join('')}</tr>`).join('');
+}
+
+// ── LEADS — fetch Supabase ────────────────────────────────────────────────
+async function fetchLeads() {
+  const tbody = document.getElementById('leads-tbody');
+  tbody.innerHTML = skeletonRows(8, 8);
+
+  const { data, error } = await sb
+    .from('clients_leads')
+    .select('id_client, prenom, nom, canal, profil, interet, budget_estime, statut_lead, conseiller, date_premier_contact, date_rdv')
+    .order('date_premier_contact', { ascending: false })
+    .limit(50);
+
+  if (error) {
+    setDbStatus(false, 'Erreur Supabase');
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--red);padding:24px;font-size:11px">Impossible de charger les leads — ${error.message}</td></tr>`;
+    return;
+  }
+
+  setDbStatus(true, 'Supabase · Live');
+
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:24px;font-size:11px">Aucun lead enregistré</td></tr>`;
+    return;
+  }
+
+  // Met à jour le compteur dans le header
+  document.querySelector('#sec-leads .page-subtitle').textContent =
+    `Pipeline commercial · ${data.length} contacts`;
+  document.querySelector('#sec-leads .period-badge').textContent =
+    `${data.length} contacts`;
+
+  tbody.innerHTML = data.map(r => {
+    const nom    = [r.prenom, r.nom].filter(Boolean).join(' ') || '—';
+    const budget = r.budget_estime ? Number(r.budget_estime).toLocaleString('fr-FR') + ' FCFA' : '—';
+    const statut = r.statut_lead || '—';
+    const canal  = r.canal || '—';
+    return `<tr>
+      <td style="font-size:10px;color:var(--text-muted);letter-spacing:1px">${r.id_client || '—'}</td>
+      <td><strong style="font-size:12px">${nom}</strong></td>
+      <td><span class="badge ${canalBadge[canal] || 'badge-dim'}">${canal}</span></td>
+      <td style="font-size:11px;color:var(--text-muted)">${r.profil || '—'}</td>
+      <td class="tbl-brand">${r.interet || '—'}</td>
+      <td class="tbl-price">${budget}</td>
+      <td><span class="badge ${statutLeadBadge[statut] || 'badge-dim'}">${statut}</span></td>
+      <td style="font-size:11px">${r.conseiller || '—'}</td>
+    </tr>`;
+  }).join('');
+
+  // Met à jour le pipeline Kanban
+  updateKanban(data);
+}
+
+// ── KANBAN pipeline ───────────────────────────────────────────────────────
+function updateKanban(leads) {
+  const stages = ['Nouveau','Qualifié','RDV planifié','En négociation','Commande signée','Livré'];
+  stages.forEach((stage, i) => {
+    const cols = document.querySelectorAll('.pipeline-col');
+    if (!cols[i]) return;
+    const filtered = leads.filter(l => l.statut_lead === stage);
+    cols[i].querySelector('.pipeline-count').textContent = filtered.length;
+    // Remplace les cards statiques par les données live
+    const existing = cols[i].querySelectorAll('.pipeline-card');
+    existing.forEach(c => c.remove());
+    const frag = filtered.slice(0,3).map(l => {
+      const nom    = [l.prenom, l.nom].filter(Boolean).join(' ') || '—';
+      const budget = l.budget_estime ? Math.round(Number(l.budget_estime)/1000000)+'M FCFA' : '—';
+      const canal  = l.canal || '';
+      return `<div class="pipeline-card">
+        <div class="pipeline-client">${nom}</div>
+        <div class="pipeline-model">${l.interet || '—'}</div>
+        <div class="pipeline-price">${budget}</div>
+        <div class="pipeline-channel"><span class="badge ${canalBadge[canal]||'badge-dim'}" style="font-size:8px">${canal}</span></div>
+      </div>`;
+    }).join('');
+    cols[i].querySelector('.pipeline-col-header').insertAdjacentHTML('afterend', frag);
+  });
+}
+
+// ── COMMANDES — fetch Supabase ────────────────────────────────────────────
+async function fetchCommandes() {
+  const tbody = document.getElementById('cmd-tbody');
+  tbody.innerHTML = skeletonRows(8, 8);
+
+  // Table commandes_ventes (adaptée au nom réel dans ton Supabase)
+  const { data, error } = await sb
+    .from('commandes_ventes')
+    .select('*')
+    .order('date_commande', { ascending: false })
+    .limit(50);
+
+  if (error) {
+    setDbStatus(false, 'Erreur Supabase');
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--red);padding:24px;font-size:11px">Impossible de charger les commandes — ${error.message}</td></tr>`;
+    return;
+  }
+
+  setDbStatus(true, 'Supabase · Live');
+
+  if (!data.length) {
+    // Fallback sur données statiques
+    renderStaticCommandes();
+    return;
+  }
+
+  // KPIs commandes
+  const enImport  = data.filter(c => c.statut_commande === 'En importation').length;
+  const enDedouan = data.filter(c => c.statut_commande === 'En dédouanement').length;
+  const pret      = data.filter(c => c.statut_commande === 'Prêt à livrer').length;
+  const livre     = data.filter(c => c.statut_commande === 'Livré').length;
+  updateKPICount('[data-kpi="importation"]',  enImport);
+  updateKPICount('[data-kpi="dedouanement"]', enDedouan);
+  updateKPICount('[data-kpi="pret"]',         pret);
+  updateKPICount('[data-kpi="livre"]',        livre);
+
+  tbody.innerHTML = data.map(r => {
+    const prix   = r.prix_vente ? Number(r.prix_vente).toLocaleString('fr-FR') : '—';
+    const statut = r.statut_commande || '—';
+    return `<tr>
+      <td style="font-size:10px;color:var(--gold);letter-spacing:1px;font-weight:600">${r.reference_commande || r.id_commande || '—'}</td>
+      <td style="font-size:11px;color:var(--text-muted)">${r.id_client || '—'}</td>
+      <td class="tbl-brand">${r.vehicule || '—'}</td>
+      <td class="tbl-price">${prix}</td>
+      <td><span class="badge badge-dim">${r.mode_paiement || '—'}</span></td>
+      <td><span class="badge badge-blue" style="font-size:9px">${r.origine || '—'}</span></td>
+      <td><span class="badge ${statutCmdBadge[statut] || 'badge-dim'}">${statut}</span></td>
+      <td style="font-size:11px;color:var(--text-muted)">${r.livraison_prevue || '—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── CATALOGUE — fetch Supabase ────────────────────────────────────────────
+// Mapping statut → badge
+const catalogueStatutBadge = {
+  'Disponible': '<span class="badge badge-green">Disponible</span>',
+  'Vendu':      '<span class="badge badge-red">Vendu</span>',
+  'Reservé':    '<span class="badge badge-orange">Réservé</span>',
+  'Réservé':    '<span class="badge badge-orange">Réservé</span>',
+  'En stock':   '<span class="badge badge-green">En stock</span>',
+  'Neuf':       '<span class="badge badge-green">Neuf</span>',
+  'Occasion':   '<span class="badge badge-orange">Occasion</span>',
+  'Commande':   '<span class="badge badge-blue">Sur commande</span>',
+};
+
+function renderCatalogueSupabase(data) {
+  const grid = document.getElementById('vehicle-grid');
+  grid.innerHTML = data.map(v => {
+    const brand    = v.marque || '';
+    const model    = v.modele || '';
+    const year     = v.annee  || '';
+    const typeVeh  = v.type_vehicule || 'SUV';
+    const motor    = v.motorisation  || '—';
+    const color    = v.couleur       || 'Noir';
+    const statut   = v.statut        || '—';
+    const dispoTxt = v.disponibilite || '';
+    const prixFcfa = v.prix_fcfa ? Number(v.prix_fcfa).toLocaleString('fr-FR') + ' FCFA' : '—';
+    const prixUsd  = v.prix_usd  ? '$' + Number(v.prix_usd).toLocaleString('en-US') : '';
+    const km       = v.kilometrage ? Number(v.kilometrage).toLocaleString('fr-FR') + ' km' : '0 km';
+    const bv       = brandVisuals[brand] || brandVisuals['Toyota'];
+    const accentBar = `linear-gradient(90deg, transparent, ${bv.accent}, transparent)`;
+    const bgGrad   = `linear-gradient(160deg, ${bv.bg[0]} 0%, ${bv.bg[1]} 100%)`;
+    const svg      = buildSVG(typeVeh, brand, color);
+    const colorDot = getColorHex(color);
+    const statutHtml = catalogueStatutBadge[statut] || `<span class="badge badge-dim">${statut}</span>`;
+    const dispoHtml  = dispoTxt ? `<span class="badge badge-blue" style="font-size:9px">${dispoTxt}</span>` : '';
+    return `
+    <div class="vehicle-card">
+      <div class="vehicle-img-area">
+        <div class="vehicle-img-bg" style="background:${bgGrad}"></div>
+        <div class="vehicle-car-glow" style="background:radial-gradient(ellipse at 50% 100%, ${bv.accent}22 0%, transparent 70%)"></div>
+        <div class="vehicle-img-svg">${svg}</div>
+        <div class="vehicle-color-strip">
+          <div class="vc-color-dot" style="background:${colorDot};box-shadow:0 0 6px ${colorDot}88"></div>
+          <span class="vc-color-name">${color}</span>
+        </div>
+        <div class="vehicle-overlay">
+          <div class="vo-title">${brand} ${model}</div>
+          <div class="vo-specs">
+            <div class="vo-spec"><span class="vo-spec-label">Motorisation</span><span class="vo-spec-val">${motor}</span></div>
+            <div class="vo-spec"><span class="vo-spec-label">Type</span><span class="vo-spec-val">${typeVeh}</span></div>
+            <div class="vo-spec"><span class="vo-spec-label">Kilométrage</span><span class="vo-spec-val">${km}</span></div>
+            <div class="vo-spec"><span class="vo-spec-label">Prix USD</span><span class="vo-spec-val">${prixUsd || '—'}</span></div>
+          </div>
+          <div class="vo-cta">Demander info</div>
+        </div>
+      </div>
+      <div class="vehicle-accent-bar" style="background:${accentBar};opacity:.5"></div>
+      <div class="vehicle-card-body">
+        <div class="vehicle-card-brand" style="color:${bv.accent}">${brand}</div>
+        <div class="vehicle-card-model">${model}</div>
+        <div class="vehicle-card-meta">
+          <div class="vehicle-card-price" style="color:${bv.accent};font-size:15px">${prixFcfa}</div>
+          <div class="vehicle-card-origin">${year}</div>
+        </div>
+      </div>
+      <div class="vehicle-specs-bar">
+        <div class="vehicle-spec-item">
+          <span class="vsi-label">Motorisation</span>
+          <span class="vsi-val">${motor}</span>
+        </div>
+        <div class="vehicle-spec-item">
+          <span class="vsi-label">Type</span>
+          <span class="vsi-val">${typeVeh}</span>
+        </div>
+        <div class="vehicle-spec-item">
+          <span class="vsi-label">Km</span>
+          <span class="vsi-val">${km}</span>
+        </div>
+      </div>
+      <div class="vehicle-card-footer">
+        ${statutHtml}
+        ${dispoHtml}
+        <span class="badge badge-dim" style="font-size:9px">${typeVeh}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function fetchCatalogue() {
+  const { data, error } = await sb
+    .from('catalogue_vehicules')
+    .select('id_vehicule, marque, modele, annee, type_vehicule, origine, motorisation, couleur, statut, kilometrage, prix_fcfa, prix_usd, disponibilite, notes')
+    .order('prix_fcfa', { ascending: false });
+
+  if (error || !data || !data.length) {
+    // Fallback : catalogue statique
+    renderCatalogue(vehicles);
+    return;
+  }
+
+  setDbStatus(true, 'Supabase · Live');
+  renderCatalogueSupabase(data);
+}
+
+// ── OVERVIEW KPIs — fetch Supabase ────────────────────────────────────────
+async function fetchOverviewKPIs() {
+  // Leads actifs
+  const { count: leadsCount } = await sb
+    .from('clients_leads')
+    .select('*', { count: 'exact', head: true })
+    .not('statut_lead', 'in', '("Livré","Perdu")');
+
+  // Doléances récentes → timeline
+  const { data: doleances } = await sb
+    .from('doleances')
+    .select('*')
+    .order('date_doleance', { ascending: false })
+    .limit(6);
+
+  if (leadsCount !== null) {
+    const leadsEl = document.querySelector('#sec-overview [data-count="27"]');
+    if (leadsEl) { leadsEl.dataset.count = leadsCount; leadsEl.textContent = leadsCount; }
+  }
+
+  if (doleances && doleances.length) {
+    updateTimeline(doleances);
+  }
+
+  setDbStatus(true, 'Supabase · Live');
+}
+
+// ── Timeline doléances live ───────────────────────────────────────────────
+function updateTimeline(doleances) {
+  const tl = document.querySelector('.timeline');
+  if (!tl) return;
+  const urgenceColor = { absolue: 'gold', elevee: 'gold', normale: 'blue' };
+  tl.innerHTML = doleances.map(d => {
+    const color = urgenceColor[d.urgence] || 'blue';
+    const date  = d.date_doleance ? new Date(d.date_doleance).toLocaleDateString('fr-FR') : '—';
+    return `<div class="tl-item">
+      <div class="tl-dot ${color}"></div>
+      <div class="tl-content">
+        <div class="tl-name">${d.resume || 'Doléance'}</div>
+        <div class="tl-desc">${d.vehicule_concerne || ''} · ${d.categorie || ''}</div>
+        <div class="tl-time">${date} · ${d.sentiment_client || ''}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Helper mise à jour KPI ────────────────────────────────────────────────
+function updateKPICount(selector, val) {
+  const el = document.querySelector(selector + ' .kpi-value');
+  if (el) { el.dataset.count = val; el.textContent = val; }
+}
+
+// ── Fallback commandes statiques ──────────────────────────────────────────
+function renderStaticCommandes() {
+  const cmdData = [
+    ['EML-CMD001','EML-C005','Rolls-Royce Ghost Extended','290 000 000','Comptant','Dubaï','Livré','15/04/2026'],
+    ['EML-CMD002','EML-C007','Lamborghini Urus S','165 000 000','Virement int.','Dubaï','Prêt à livrer','10/05/2026'],
+    ['EML-CMD003','EML-C002','Mercedes GLS Maybach','135 000 000','Financement','Europe','En importation','20/06/2026'],
+    ['EML-CMD004','EML-C008','BMW X7 M60i','72 000 000','Comptant','USA','Livré','02/04/2026'],
+    ['EML-CMD005','EML-C001','Cadillac Escalade ESV','85 000 000','LOA','USA','En dédouanement','15/05/2026'],
+    ['EML-CMD006','EML-C006','Range Rover Autobiography','125 000 000','Comptant','Dubaï','En préparation','08/05/2026'],
+    ['EML-CMD007','EML-C010','Lexus LX 600 F Sport','78 000 000','Facilité EML','USA','Prêt à livrer','12/05/2026'],
+    ['EML-CMD008','EML-C009','Toyota Land Cruiser 300','55 000 000','Financement','Dubaï','Livré','28/03/2026'],
+    ['EML-CMD009','EML-C011','Mercedes AMG G 63','110 000 000','Comptant','Dubaï','En importation','01/07/2026'],
+    ['EML-CMD010','EML-C003','BMW M5 Competition','65 000 000','LOA','Europe','En importation','25/06/2026'],
+    ['EML-CMD011','EML-C012','Lamborghini Huracán','128 000 000','Virement int.','Europe','Acompte reçu','30/07/2026'],
+    ['EML-CMD012','EML-C004','Range Rover Sport SVR','105 000 000','Comptant','UK','Livré','18/03/2026'],
+  ];
+  document.getElementById('cmd-tbody').innerHTML = cmdData.map(r => `
+    <tr>
+      <td style="font-size:10px;color:var(--gold);letter-spacing:1px;font-weight:600">${r[0]}</td>
+      <td style="font-size:11px;color:var(--text-muted)">${r[1]}</td>
+      <td class="tbl-brand">${r[2]}</td>
+      <td class="tbl-price">${r[3]}</td>
+      <td><span class="badge badge-dim">${r[4]}</span></td>
+      <td><span class="badge badge-blue" style="font-size:9px">${r[5]}</span></td>
+      <td><span class="badge ${statutCmdBadge[r[6]] || 'badge-dim'}">${r[6]}</span></td>
+      <td style="font-size:11px;color:var(--text-muted)">${r[7]}</td>
+    </tr>`).join('');
+}
+
+// ── Fallback leads statiques ──────────────────────────────────────────────
+function renderStaticLeads() {
+  const leadsData = [
+    ['EML-C001','Abdoulaye Diallo','Instagram','Chef d\'entreprise','Lamborghini Urus S','165M','Qualifié','Aminata Diallo'],
+    ['EML-C002','Fatou Sarr','WhatsApp','VVIP','Rolls-Royce Ghost','290M','En négociation','Ibrahim Diop'],
+    ['EML-C003','Mamadou Ndiaye','Facebook','Société/Flotte','Cadillac Escalade ESV','85M','RDV planifié','Moussa Ndiaye'],
+    ['EML-C004','Aissatou Ba','WhatsApp','Premier achat luxe','BMW X7 M60i','72M','Nouveau','Fatou Sarr'],
+    ['EML-C005','Ibrahima Diop','Référence','Diplomate','Mercedes S 580','92M','Commande signée','Aminata Diallo'],
+    ['EML-C006','Mariama Fall','TikTok','Chef d\'entreprise','Range Rover Autobiography','125M','Qualifié','Ibrahim Diop'],
+    ['EML-C007','Cheikh Sow','Instagram','VVIP','Rolls-Royce Cullinan','250M','En négociation','Aminata Diallo'],
+    ['EML-C008','Rokhaya Mbaye','Téléphone','Client fidèle','Lexus LX 600','78M','RDV planifié','Khady Fall'],
+  ];
+  document.getElementById('leads-tbody').innerHTML = leadsData.map(r => `
+    <tr>
+      <td style="font-size:10px;color:var(--text-muted);letter-spacing:1px">${r[0]}</td>
+      <td><strong style="font-size:12px">${r[1]}</strong></td>
+      <td><span class="badge badge-dim">${r[2]}</span></td>
+      <td style="font-size:11px;color:var(--text-muted)">${r[3]}</td>
+      <td class="tbl-brand">${r[4]}</td>
+      <td class="tbl-price">${r[5]} FCFA</td>
+      <td><span class="badge ${statutLeadBadge[r[6]] || 'badge-dim'}">${r[6]}</span></td>
+      <td style="font-size:11px">${r[7]}</td>
+    </tr>`).join('');
+}
+
+// ── INTERACTIONS IA — fetch Supabase ─────────────────────────────────────
+async function fetchInteractionsIA() {
+  const interBody = document.getElementById('ia-interactions-body');
+  const savBody   = document.getElementById('ia-sav-body');
+  if (interBody) interBody.innerHTML = `<div style="text-align:center;padding:24px;color:var(--text-muted);font-size:11px">Chargement...</div>`;
+  if (savBody)   savBody.innerHTML   = `<div style="text-align:center;padding:24px;color:var(--text-muted);font-size:11px">Chargement...</div>`;
+
+  // 1) Interactions commerciales
+  const { data: interData, error: interErr } = await sb
+    .from('interactions_commerciales')
+    .select('id_interaction, date_interaction, telegram_chat_id, prenom_client, vehicule_interet, intention_client, niveau_interet')
+    .order('date_interaction', { ascending: false })
+    .limit(20);
+
+  // 2) Tickets SAV
+  const { data: savData, error: savErr } = await sb
+    .from('tickets_sav')
+    .select('id_ticket, reference_commande, type_demande, message, date_creation, resume_demande')
+    .order('date_creation', { ascending: false })
+    .limit(10);
+
+  // KPIs
+  const { count: totalCount } = await sb
+    .from('interactions_commerciales')
+    .select('*', { count: 'exact', head: true });
+
+  const now = new Date();
+  const startOfWeek = new Date(now);
+  startOfWeek.setDate(now.getDate() - now.getDay());
+  startOfWeek.setHours(0,0,0,0);
+  const startOfDay = new Date(now);
+  startOfDay.setHours(0,0,0,0);
+
+  const { count: weekCount } = await sb
+    .from('interactions_commerciales')
+    .select('*', { count: 'exact', head: true })
+    .gte('date_interaction', startOfWeek.toISOString());
+
+  const { count: todayCount } = await sb
+    .from('interactions_commerciales')
+    .select('*', { count: 'exact', head: true })
+    .gte('date_interaction', startOfDay.toISOString());
+
+  // Mettre à jour les KPIs
+  const elTotal = document.getElementById('ia-kpi-total');
+  const elWeek  = document.getElementById('ia-kpi-week');
+  const elToday = document.getElementById('ia-kpi-today');
+  if (elTotal) elTotal.textContent = totalCount !== null ? totalCount : (interData ? interData.length : '—');
+  if (elWeek)  elWeek.textContent  = weekCount  !== null ? weekCount  : '—';
+  if (elToday) elToday.textContent = todayCount !== null ? todayCount : '—';
+
+  // Rendu interactions
+  if (!interErr && interData && interData.length) {
+    setDbStatus(true, 'Supabase · Live');
+    const niveauClass = { 'Chaud': 'badge-ia-hot', 'Tiède': 'badge-ia-warm', 'Froid': 'badge-ia-cool' };
+    interBody.innerHTML = `<div style="max-height:420px;overflow-y:auto">` + interData.map(i => {
+      const dateStr = i.date_interaction
+        ? new Date(i.date_interaction).toLocaleString('fr-FR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })
+        : '—';
+      const niv = i.niveau_interet || '';
+      const badge = niv ? `<span class="ia-niveau-badge ${niveauClass[niv] || 'badge-ia-cool'}">${niv}</span>` : '';
+      return `<div class="ia-timeline-item">
+        <div class="ia-tl-dot-wrap"><div class="ia-tl-dot"></div></div>
+        <div class="ia-tl-content">
+          <div class="ia-tl-name">${i.prenom_client || 'Prospect'} ${badge}</div>
+          <div class="ia-tl-detail">🚗 ${i.vehicule_interet || '—'} · ${i.intention_client || '—'}</div>
+          <div class="ia-tl-time">${dateStr}</div>
+        </div>
+      </div>`;
+    }).join('') + `</div>`;
+  } else {
+    interBody.innerHTML = `<div style="text-align:center;padding:32px;color:var(--text-muted);font-size:12px">${interErr ? 'Erreur: ' + interErr.message : 'Aucune interaction enregistrée'}</div>`;
+  }
+
+  // Rendu SAV
+  if (!savErr && savData && savData.length) {
+    const badge = document.getElementById('sav-count-badge');
+    if (badge) badge.textContent = savData.length + ' ticket' + (savData.length > 1 ? 's' : '');
+    savBody.innerHTML = `<div style="max-height:420px;overflow-y:auto">` + savData.map(t => {
+      const dateStr = t.date_creation
+        ? new Date(t.date_creation).toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit', year:'numeric' })
+        : '—';
+      return `<div class="sav-ticket">
+        <div class="sav-ticket-header">
+          <span class="sav-ticket-id">#${t.id_ticket || '—'}</span>
+          <span class="sav-ticket-type badge badge-orange" style="font-size:8px">${t.type_demande || '—'}</span>
+        </div>
+        <div class="sav-ticket-resume">${t.resume_demande || t.message || 'Sans résumé'}</div>
+        ${t.reference_commande ? `<div class="sav-ticket-date">CMD: ${t.reference_commande} · ${dateStr}</div>` : `<div class="sav-ticket-date">${dateStr}</div>`}
+      </div>`;
+    }).join('') + `</div>`;
+  } else {
+    savBody.innerHTML = `<div style="text-align:center;padding:32px;color:var(--text-muted);font-size:12px">${savErr ? 'Erreur: ' + savErr.message : 'Aucun ticket SAV'}</div>`;
+  }
+}
+
+// ── Refresh global ────────────────────────────────────────────────────────
+async function refreshAll() {
+  const active = document.querySelector('.section.active');
+  if (!active) return;
+  const id = active.id.replace('sec-', '');
+  if (id === 'overview')  { fetchOverviewKPIs(); }
+  if (id === 'catalogue') { fetchCatalogue(); }
+  if (id === 'leads')     { fetchLeads(); }
+  if (id === 'commandes') { fetchCommandes(); }
+  if (id === 'ia')        { fetchInteractionsIA(); }
+}
+
+// ── Realtime subscriptions ────────────────────────────────────────────────
+sb.channel('eml-live')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'clients_leads' },
+    () => { if (document.getElementById('sec-leads').classList.contains('active')) fetchLeads(); })
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'doleances' },
+    () => { if (document.getElementById('sec-overview').classList.contains('active')) fetchOverviewKPIs(); })
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'commandes_ventes' },
+    () => { if (document.getElementById('sec-commandes').classList.contains('active')) fetchCommandes(); })
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'interactions_commerciales' },
+    () => { if (document.getElementById('sec-ia').classList.contains('active')) fetchInteractionsIA(); })
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'tickets_sav' },
+    () => { if (document.getElementById('sec-ia').classList.contains('active')) fetchInteractionsIA(); })
+  .subscribe(status => {
+    if (status === 'SUBSCRIBED') setDbStatus(true, 'Supabase · Live');
+    if (status === 'CLOSED')     setDbStatus(false, 'Déconnecté');
+  });
+
+// ── INIT ──────────────────────────────────════════════════════════════════
+renderCatalogue(vehicles);
+animateCounters();
+animateProgress();
+fetchOverviewKPIs();
+
+// Shimmer keyframes pour skeletons
+const shimmerStyle = document.createElement('style');
+shimmerStyle.textContent = `@keyframes shimmer { from { background-position: -200% center; } to { background-position: 200% center; } }`;
+document.head.appendChild(shimmerStyle);
+
+</script>
+</body>
+</html>
